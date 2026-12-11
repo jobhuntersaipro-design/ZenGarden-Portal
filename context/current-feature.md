@@ -1,3 +1,35 @@
+# The family code says which field is too long
+
+## Status
+
+**Built 2026-12-11, pushed to `main`.** Asked for by kim after Arif could not
+create a product: a toast read "Use at most 24 characters" and named no field.
+It was the new family's code (brand-category-size-qualifier), e.g.
+BELLOVIA-HW-0500-HANDWASH is 25. The 24 leaves room for a variant and market
+in a 32-character SKU.
+
+- The family picker shows, under the Code line, "The family code is 25
+  characters — 24 at most. Shorten the qualifier, or leave it blank." and
+  marks the Qualifier field red, as soon as it is typed.
+- Create product (and Save in the edit drawer) is disabled while the code is
+  too long, captioned "The family code is too long — see the note below".
+- The server message now reads "The family code can be at most 24
+  characters" (`FAMILY_CODE_MAX`). No limit changed.
+
+## Verified
+
+The real `ProductForm` on a temporary page (removed), Chromium at 1440 and
+390. Before: HANDWASH qualifier, no warning, the refusal only as a toast on
+submit. After: the note, red Qualifier, Create disabled; clearing the
+qualifier cleared it. No overflow at either width. Screenshots in
+`family-code-length/`. 1969 tests, eslint on touched files, build.
+
+## Not verified
+
+A real submit against a database, and production.
+
+## Before that
+
 # Zip files on every document upload
 
 ## Status

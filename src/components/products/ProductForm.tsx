@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
 import { copyImagesToVariants, createProductVariants } from "@/actions/products";
+import { FAMILY_CODE_MAX } from "@/lib/validation/product-families";
 import { FamilyPicker, type FamilyChoice } from "@/components/products/FamilyPicker";
 import { GrowingListPicker } from "@/components/products/GrowingListPicker";
 import { ListingNotice } from "@/components/products/ListingNotice";
@@ -396,7 +397,8 @@ export function ProductForm({
    * it here means the reader finds out from the warning under Qualifier
    * instead of from a round trip that discards nothing but their patience.
    */
-  const blockedByFamilyCollision = familyCollision !== null;
+  const familyCodeTooLong = newFamily ? newFamily.code.length > FAMILY_CODE_MAX : false;
+  const blockedByFamilyCode = familyCollision !== null || familyCodeTooLong;
 
   /**
    * Rows first, then pictures — Phase 27's order, because presign hangs a
@@ -562,7 +564,7 @@ export function ProductForm({
           ) : (
             <Button
               pending={busy}
-              disabled={!everyRowCovered || blockedByFamilyCollision}
+              disabled={!everyRowCovered || blockedByFamilyCode}
               onClick={submit}
               className="self-start sm:self-auto"
             >
@@ -574,8 +576,10 @@ export function ProductForm({
               ? createdIds.length > 1
                 ? "Finish adding their images there"
                 : "Finish adding its images there"
-              : blockedByFamilyCollision
-                ? "That family code is already in use — see the note below"
+              : blockedByFamilyCode
+                ? familyCodeTooLong
+                  ? "The family code is too long — see the note below"
+                  : "That family code is already in use — see the note below"
                 : !everyRowCovered
                   ? "Add at least one image"
                   : staged.length > 0

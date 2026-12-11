@@ -8,6 +8,9 @@ import { z } from "zod";
  */
 const FAMILY_CODE_SHAPE = /^[A-Z0-9]([A-Z0-9 ._/+-]*[A-Z0-9])?$/;
 
+/** A family code's length limit, so a variant's suffix still fits in a 32-character SKU. */
+export const FAMILY_CODE_MAX = 24;
+
 export const normaliseFamilyCode = (value: string) =>
   value.trim().replace(/\s+/g, " ").toUpperCase();
 
@@ -15,7 +18,10 @@ export const familyCodeSchema = z
   .string()
   .transform(normaliseFamilyCode)
   .refine((value) => value.length > 0, "A family code is required")
-  .refine((value) => value.length <= 24, "Use at most 24 characters")
+  .refine(
+    (value) => value.length <= FAMILY_CODE_MAX,
+    `The family code can be at most ${FAMILY_CODE_MAX} characters`,
+  )
   .refine(
     (value) => FAMILY_CODE_SHAPE.test(value),
     "Use capitals, digits and - . _ / +",
