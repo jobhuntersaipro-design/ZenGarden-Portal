@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/browser";
-import { productFamilySchema, SKU_MAX } from "@/lib/validation/product-families";
+import { productFamilySchema } from "@/lib/validation/product-families";
 
 /**
  * A SKU is the product code as printed on a customer's purchase order — it is
@@ -25,7 +25,6 @@ export const skuSchema = z
   .string()
   .transform(normaliseSku)
   .refine((value) => value.length > 0, "A SKU is required")
-  .refine((value) => value.length <= SKU_MAX, `The SKU can be at most ${SKU_MAX} characters`)
   .refine(
     (value) => SKU_SHAPE.test(value),
     "Use capitals, digits and - . _ / +",

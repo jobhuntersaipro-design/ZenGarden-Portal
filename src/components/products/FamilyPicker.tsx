@@ -4,7 +4,6 @@ import { Combobox } from "@/components/review/Combobox";
 import { Input } from "@/components/ui/input";
 import { familyFromDraft, type FamilyDraft } from "@/lib/product-families";
 import type { FamilyOption } from "@/lib/queries/product-families";
-import { FAMILY_CODE_MAX } from "@/lib/validation/product-families";
 
 /** `Combobox` values for the two rows that are not a family. */
 const NONE = "";
@@ -69,14 +68,7 @@ export function FamilyPicker({
   const selected = value.draft ? NEW : (value.familyId ?? NONE);
   const proposed = value.draft ? familyFromDraft(value.draft, { brand, category }) : null;
   const collisionId = "family-code-collision";
-  const tooLongId = "family-code-too-long";
-  // Same arithmetic as the forms' submit gate (`familyFromDraft` + the limit),
-  // so the button and this note cannot disagree.
-  const tooLong = proposed ? proposed.code.length > FAMILY_CODE_MAX : false;
-  const hasQualifier = Boolean(value.draft?.qualifier.trim());
-  const qualifierNotes = [collision ? collisionId : null, tooLong && hasQualifier ? tooLongId : null]
-    .filter(Boolean)
-    .join(" ");
+  const qualifierNotes = collision ? collisionId : null;
 
   const setDraft = (patch: Partial<FamilyDraft>) =>
     onChange({
@@ -147,7 +139,7 @@ export function FamilyPicker({
                 // gets the danger border and ring from the shared `Input`
                 // styles (`aria-invalid:border-destructive`), the same rule
                 // `Field` relies on for a review-screen error.
-                aria-invalid={collision || (tooLong && hasQualifier) ? true : undefined}
+                aria-invalid={collision ? true : undefined}
                 aria-describedby={qualifierNotes || undefined}
               />
               <p className={caption}>Only when another family already has this code</p>
@@ -155,19 +147,11 @@ export function FamilyPicker({
           </div>
           <p className={caption}>
             Code{" "}
-            <span className="font-mono text-ink">{proposed?.code || "—"}</span>
+            <span className="font-mono text-ink wrap-anywhere">{proposed?.code || "—"}</span>
             {" · from "}
             {brand ?? "no brand"}, {category}
             {value.draft.size.trim() ? `, ${value.draft.size.trim()}` : ""}
           </p>
-          {tooLong && proposed ? (
-            <p id={tooLongId} role="alert" className="text-[length:var(--text-caption)] text-accent-red">
-              The family code is {proposed.code.length} characters — {FAMILY_CODE_MAX} at most.{" "}
-              {hasQualifier
-                ? "Shorten the qualifier, or leave it blank."
-                : "Shorten the size, or pick a shorter brand."}
-            </p>
-          ) : null}
           {collision ? (
             <p id={collisionId} role="alert" className="text-[length:var(--text-caption)] text-accent-red">
               <span className="font-mono">{collision.code}</span> is already{" "}

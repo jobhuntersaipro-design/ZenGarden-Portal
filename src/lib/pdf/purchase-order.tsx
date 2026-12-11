@@ -200,7 +200,7 @@ function Party({
 }
 
 /**
- * A product code may run to `SKU_MAX` characters with no space in it. Left as
+ * A product code has no length limit and no space in it. Left as
  * one word, react-pdf ran its first line into the description beside it, and
  * its own word-breaking prints a hyphen at every break, which in a code reads
  * as part of the code (2026-12-11). So the code is cut after each dash, and

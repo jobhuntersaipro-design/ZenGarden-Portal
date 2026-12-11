@@ -1,3 +1,38 @@
+# No length limit on the family code, qualifier, family name or SKU
+
+## Status
+
+**Built 2026-12-11, pushed to `main`.** Asked for by kim: "don't put
+character limits", then "for family name and qualifier remove the lmits",
+after the customer still saw "26 characters — 24 at most". That screenshot
+was taken at 15:10 MYT on a tab opened before the 100-character build went
+live at 14:19 MYT; a reload picks up the new build.
+
+- `FAMILY_CODE_MAX` and `SKU_MAX` are gone: the family code and the SKU
+  take any length, the family name has no 120 cap. The qualifier never had
+  its own cap; the family code it feeds was the limit.
+- The family picker's "too long" note, the red Qualifier and the disabled
+  Create / Save are gone. A code already used by another family still
+  blocks, as before.
+- The picker's live "Code …" line now wraps (`wrap-anywhere`); a 119-
+  character code pushed the page to 739 at 390.
+
+## Verified
+
+The real `FamilyPicker` on a temporary page (removed), Chromium at 1440 and
+390, with a qualifier giving a 119-character code. Before: "The family code
+is 119 characters — 100 at most", Qualifier red, page 739/390. After: no
+note, Qualifier not invalid, 390/390 and 1440/1440. Schema test takes 500
+characters. 1971 tests, `tsc`, eslint on touched files, build. Screenshots
+`family-code-length/nolimit-*.png`.
+
+## Not verified
+
+A real product saved with a very long code, and the production screen
+behind sign-in.
+
+## Before that
+
 # Family codes up to 100 characters, SKUs up to 120
 
 ## Status

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useAwaitableRefresh } from "@/hooks/useAwaitableRefresh";
 import { toast } from "@/lib/toast";
 import { updateProduct } from "@/actions/products";
-import { FAMILY_CODE_MAX } from "@/lib/validation/product-families";
 import { FamilyPicker, type FamilyChoice } from "@/components/products/FamilyPicker";
 import { GrowingListPicker } from "@/components/products/GrowingListPicker";
 import { ListingNotice } from "@/components/products/ListingNotice";
@@ -122,8 +121,7 @@ export function ProductSheet({
   const familyCollision = newFamily
     ? findFamilyCodeCollision(newFamily.code, families)
     : null;
-  const familyCodeTooLong = newFamily ? newFamily.code.length > FAMILY_CODE_MAX : false;
-  const blockedByFamilyCode = familyCollision !== null || familyCodeTooLong;
+  const blockedByFamilyCode = familyCollision !== null;
 
   // The code the current form values would produce — recomputed on every
   // keystroke, unlike `skuFollows` above, which is decided once. Identical
@@ -447,9 +445,7 @@ export function ProductSheet({
               rather than below it, hence "above" and not "below" here. */}
           {blockedByFamilyCode ? (
             <p className="text-[length:var(--text-caption)] text-ink-tertiary">
-              {familyCodeTooLong
-                ? "The family code is too long — see the note above"
-                : "That family code is already in use — see the note above"}
+              {"That family code is already in use — see the note above"}
             </p>
           ) : null}
         </div>
