@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { familyCodeSchema, FAMILY_CODE_MAX, SKU_MAX } from "./product-families";
 import { productSchema, skuSchema } from "@/lib/validation/products";
 
 const valid = {
@@ -226,5 +227,18 @@ describe("productSchema", () => {
     expect(
       productSchema.safeParse({ ...valid, market: "x".repeat(57) }).success,
     ).toBe(false);
+  });
+});
+
+describe("code length limits", () => {
+  it("takes a 100-character family code and refuses 101", () => {
+    expect(familyCodeSchema.safeParse("A".repeat(FAMILY_CODE_MAX)).success).toBe(true);
+    expect(familyCodeSchema.safeParse("A".repeat(FAMILY_CODE_MAX + 1)).success).toBe(false);
+  });
+
+  it("leaves room for a variant and market after the longest family code", () => {
+    const sku = `${"A".repeat(FAMILY_CODE_MAX)}-STRAWBERRY-VN`;
+    expect(skuSchema.safeParse(sku).success).toBe(true);
+    expect(skuSchema.safeParse("A".repeat(SKU_MAX + 1)).success).toBe(false);
   });
 });

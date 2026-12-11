@@ -41,7 +41,7 @@ async function ListingPage({
         >
           ← Catalogue
         </Link>
-        <p className="mt-xs font-mono text-[length:var(--text-eyebrow)] text-ink-tertiary">
+        <p className="mt-xs font-mono wrap-anywhere text-[length:var(--text-eyebrow)] text-ink-tertiary">
           {listing.code}
           {listing.brand ? ` · ${listing.brand}` : ""} · {listing.category}
           {listing.size ? ` · ${listing.size}` : ""}

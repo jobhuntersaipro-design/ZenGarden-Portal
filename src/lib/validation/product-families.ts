@@ -4,12 +4,15 @@ import { z } from "zod";
  * A family code is the first segments of a variant's SKU — `ZEN-SC-2100`,
  * `ZEN-SC-1000-SCRUB` — so it keeps the SKU's discipline: one case, no
  * padding, and only what a SKU may hold. Shorter than a SKU, because a
- * variant has to fit after it inside the SKU's 32.
+ * variant has to fit after it inside `SKU_MAX`.
  */
 const FAMILY_CODE_SHAPE = /^[A-Z0-9]([A-Z0-9 ._/+-]*[A-Z0-9])?$/;
 
-/** A family code's length limit, so a variant's suffix still fits in a 32-character SKU. */
-export const FAMILY_CODE_MAX = 24;
+/** A family code's length limit (kim, 2026-12-11: 100, up from 24). */
+export const FAMILY_CODE_MAX = 100;
+
+/** A SKU is the family code plus `-VARIANT-MARKET`, so it gets that much more room. */
+export const SKU_MAX = FAMILY_CODE_MAX + 20;
 
 export const normaliseFamilyCode = (value: string) =>
   value.trim().replace(/\s+/g, " ").toUpperCase();

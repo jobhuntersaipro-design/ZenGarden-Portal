@@ -78,7 +78,7 @@ export function ProductCard({
               .join(" · ")}
           </p>
         ) : null}
-        <p className="font-mono text-[length:var(--text-caption)] text-ink-tertiary">
+        <p className="font-mono wrap-anywhere text-[length:var(--text-caption)] text-ink-tertiary">
           {product.sku} ·{" "}
           {product.family ? `${product.family.code} · ` : ""}
           {product.packSize

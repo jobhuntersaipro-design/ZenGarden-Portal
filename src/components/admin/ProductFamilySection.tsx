@@ -163,7 +163,10 @@ export function ProductFamilySection({ rows }: { rows: FamilyOption[] }) {
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-xs sm:flex-nowrap">
-                    <span className="w-44 shrink-0 truncate font-mono text-[length:var(--text-body-sm)] text-ink">
+                    <span
+                      title={row.code}
+                      className="w-44 shrink-0 truncate font-mono text-[length:var(--text-body-sm)] text-ink"
+                    >
                       {row.code}
                     </span>
                     {/* The listing page (Phase 40) is otherwise reachable only

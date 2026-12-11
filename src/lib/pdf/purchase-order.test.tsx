@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderPurchaseOrderPdf } from "@/lib/pdf/purchase-order";
+import { codePieces, renderPurchaseOrderPdf } from "@/lib/pdf/purchase-order";
 import type { PoDocumentData } from "@/lib/purchase-order-document";
 
 /**
@@ -106,4 +106,14 @@ describe("renderPurchaseOrderPdf", () => {
     expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(bytes.byteLength).toBeGreaterThan(3000);
   }, 30_000);
+});
+
+describe("codePieces", () => {
+  it("cuts a long code into pieces that rejoin to the code", () => {
+    const code = "BELLOVIA-HW-0500-HANDWASHPREMIUMLAVENDER-LV-VN";
+    const pieces = codePieces(code);
+    expect(pieces.join("")).toBe(code);
+    expect(Math.max(...pieces.map((p) => p.length))).toBeLessThanOrEqual(12);
+    expect(pieces.slice(0, 3)).toEqual(["BELLOVIA-", "HW-", "0500-"]);
+  });
 });

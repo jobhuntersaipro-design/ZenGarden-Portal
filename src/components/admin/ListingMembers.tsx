@@ -79,7 +79,7 @@ export function ListingMembers({
                 >
                   {flavour}
                 </Link>
-                <p className="font-mono text-[length:var(--text-caption)] text-ink-tertiary">
+                <p className="font-mono wrap-anywhere text-[length:var(--text-caption)] text-ink-tertiary">
                   {member.sku} · {unitLabel(member.packSize, member.unit)} ·{" "}
                   {formatMYR(member.listPrice)}
                 </p>

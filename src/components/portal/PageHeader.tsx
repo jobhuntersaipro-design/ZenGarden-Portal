@@ -37,7 +37,7 @@ export function PageHeader({
           wrapping inside its own column rather than pushing the action out of
           the row they share from `sm` up. */}
       <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-        <p className="font-mono text-[length:var(--text-eyebrow)] text-ink-tertiary">
+        <p className="font-mono wrap-anywhere text-[length:var(--text-eyebrow)] text-ink-tertiary">
           {eyebrow}
         </p>
         {/* A step down on small screens: `display-md` is 34px, and "Upload

@@ -626,7 +626,7 @@ async function PurchaseOrderPage({
                       created nothing still has one to show. The unit stays
                       with the quantity and never joins the currency value
                       (brief G6). */}
-                  <p className="mt-xxs text-[length:var(--text-caption)] tabular-nums text-ink-tertiary">
+                  <p className="mt-xxs wrap-anywhere text-[length:var(--text-caption)] tabular-nums text-ink-tertiary">
                     {[
                       line.sku ?? line.product?.sku,
                       `${line.quantity.toString()}${line.unit ? ` ${line.unit}` : ""} × ${formatMYR(line.unitPrice)}`,

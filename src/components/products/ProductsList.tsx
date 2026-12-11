@@ -27,7 +27,10 @@ export function ProductsList({
           >
             {row.name}
           </span>
-          <span className="font-mono text-[length:var(--text-caption)] text-ink-tertiary">
+          <span
+            title={row.sku}
+            className="block max-w-64 truncate font-mono text-[length:var(--text-caption)] text-ink-tertiary"
+          >
             {[row.sku, row.brand, row.variant, row.market]
               .filter(Boolean)
               .join(" · ")}
@@ -41,7 +44,10 @@ export function ProductsList({
       sortable: false,
       cell: (row) =>
         row.family ? (
-          <span title={row.family.name} className="font-mono text-ink-secondary">
+          <span
+            title={`${row.family.code} · ${row.family.name}`}
+            className="block max-w-40 truncate font-mono text-ink-secondary"
+          >
             {row.family.code}
           </span>
         ) : (

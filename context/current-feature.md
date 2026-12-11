@@ -1,3 +1,38 @@
+# Family codes up to 100 characters, SKUs up to 120
+
+## Status
+
+**Built 2026-12-11, pushed to `main`.** Asked for by kim after the 24-character
+note: "Cant we allow it longer? Like 100 limit", then chose "Raise family code
+and SKU limits" on the card.
+
+- `FAMILY_CODE_MAX` is 100 (was 24) and the SKU limit is `SKU_MAX` = 120
+  (was 32), so a 100-character family code still leaves room for its variant
+  and market. No migration: both columns are plain text.
+- **Long codes print without breaking a layout.** The PO PDF's Product Code
+  column wraps the code in pieces of 12 at most (`codePieces`); react-pdf
+  hyphenated it before, adding "-" marks that are not in the code, and a long
+  unbroken run spilled into Description. Product cards, the shop's Product
+  code line, the page header eyebrow, the family and listing pages wrap the
+  code anywhere. Tables (Products, Families, Stock, the admin families
+  section) truncate it and show the whole code on hover.
+
+## Verified
+
+The real `ProductCard`, `ProductSpecs` and `PageHeader` on a temporary page
+(removed), Chromium at 1440 and 390, with a 95-character code. Before: the
+code was cut at the card edge and the page was 670 wide at 390. After: the
+code wraps, 390/390 and 1440/1440. A PDF with that code rendered through the
+real renderer: the code wraps inside its column, no added hyphens. 1972
+tests (limit and `codePieces` tests new), `tsc`, eslint on touched files,
+build. Screenshots in `family-code-length/`.
+
+## Not verified
+
+Production, and a real product saved with a 100-character code.
+
+## Before that
+
 # The family code says which field is too long
 
 ## Status

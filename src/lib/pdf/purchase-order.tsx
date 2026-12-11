@@ -123,6 +123,7 @@ const styles = StyleSheet.create({
   // quantity columns share one width so their two-line headers line up.
   colIndex: { width: 22, textAlign: "right", paddingRight: 6 },
   colCode: { width: 96, paddingRight: 6 },
+  codeWrap: { flexDirection: "row", flexWrap: "wrap" },
   colDescription: { flexGrow: 1, flexBasis: 0, paddingRight: 6 },
   colQuantity: { width: 58, textAlign: "right", paddingLeft: 4 },
   colUnit: { width: 64, textAlign: "right", paddingLeft: 4 },
@@ -197,6 +198,20 @@ function Party({
     </View>
   );
 }
+
+/**
+ * A product code may run to `SKU_MAX` characters with no space in it. Left as
+ * one word, react-pdf ran its first line into the description beside it, and
+ * its own word-breaking prints a hyphen at every break, which in a code reads
+ * as part of the code (2026-12-11). So the code is cut after each dash, and
+ * any run longer than fits the column into 12-character pieces, each drawn as
+ * its own box that wraps whole: the column breaks lines without adding a mark.
+ */
+const CODE_PIECE = 12;
+export const codePieces = (code: string) =>
+  code
+    .split(/(?<=-)/)
+    .flatMap((part) => part.match(new RegExp(`.{1,${CODE_PIECE}}`, "g")) ?? []);
 
 export function PurchaseOrderPdf({
   document,
@@ -277,7 +292,11 @@ export function PurchaseOrderPdf({
               <Text style={[styles.colIndex, { color: COLORS.inkTertiary }]}>
                 {line.position}
               </Text>
-              <Text style={styles.colCode}>{line.sku}</Text>
+              <View style={[styles.colCode, styles.codeWrap]}>
+                {codePieces(line.sku).map((piece, index) => (
+                  <Text key={index}>{piece}</Text>
+                ))}
+              </View>
               <View style={styles.colDescription}>
                 <Text style={styles.description}>{line.description}</Text>
                 {line.detailCaption ? (

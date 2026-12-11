@@ -24,7 +24,7 @@ export function FamilyCard({
     <section className="rounded-lg border border-hairline bg-canvas p-lg">
       <div className="flex flex-wrap items-baseline justify-between gap-x-md gap-y-xxs">
         <div className="min-w-0">
-          <p className="font-mono text-[length:var(--text-eyebrow)] text-ink-tertiary">
+          <p className="font-mono wrap-anywhere text-[length:var(--text-eyebrow)] text-ink-tertiary">
             Family · <span className="text-ink">{family.code}</span>
           </p>
           <h2 className="mt-xxs truncate font-display text-[length:var(--text-heading-sm)] font-[650] text-ink">

@@ -38,7 +38,10 @@ export function StockTable({
           <span title={row.name} className="block max-w-64 truncate font-medium text-ink">
             {row.name}
           </span>
-          <span className="font-mono text-[length:var(--text-caption)] text-ink-tertiary">
+          <span
+            title={row.sku}
+            className="block max-w-64 truncate font-mono text-[length:var(--text-caption)] text-ink-tertiary"
+          >
             {[row.sku, row.market].filter(Boolean).join(" · ")}
           </span>
         </span>

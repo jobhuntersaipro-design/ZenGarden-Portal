@@ -42,7 +42,10 @@ export function FamiliesList({
           <span title={row.name} className="block max-w-72 truncate font-medium text-ink">
             {row.name}
           </span>
-          <span className="font-mono text-[length:var(--text-caption)] text-ink-tertiary">
+          <span
+            title={row.code}
+            className="block max-w-72 truncate font-mono text-[length:var(--text-caption)] text-ink-tertiary"
+          >
             {row.code}
           </span>
         </span>

@@ -124,7 +124,7 @@ async function ShopProductPage({
             {product.name}
           </h1>
           <div className="mt-sm flex flex-wrap items-center gap-sm text-[length:var(--text-caption)] text-ink-tertiary">
-            <span className="font-mono">{product.sku}</span>
+            <span className="font-mono wrap-anywhere">{product.sku}</span>
             <span aria-hidden className="h-3 w-px bg-hairline-strong" />
             <span>{product.category}</span>
             {product.market ? (

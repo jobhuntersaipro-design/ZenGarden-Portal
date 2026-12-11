@@ -35,7 +35,7 @@ export function ProductSpecs({ product }: { product: ShopProductDetail }) {
           <dt className="text-[length:var(--text-caption)] text-ink-tertiary">{label}</dt>
           <dd
             className={`text-[length:var(--text-body-sm)] font-medium text-ink ${
-              label === "Product code" ? "font-mono" : ""
+              label === "Product code" ? "min-w-0 text-right font-mono wrap-anywhere" : ""
             }`}
           >
             {value}
