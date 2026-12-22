@@ -18,9 +18,9 @@ You are a UI/UX reviewer. Use Playwright to view pages and evaluate:
 
 ### Responsiveness
 
-- Mobile view (375px)
+- Mobile view (390px)
 - Tablet view (768px)
-- Desktop view (1280px)
+- Desktop view (1440px)
 
 ### Accessibility
 
@@ -28,13 +28,6 @@ You are a UI/UX reviewer. Use Playwright to view pages and evaluate:
 - Clickable element sizes
 - Focus states visible
 - Color not sole indicator
-
-### Marketing Specific
-
-- Clear value proposition above fold
-- CTA buttons prominent
-- Social proof visible
-- Fast visual hierarchy
 
 ## Notes
 
