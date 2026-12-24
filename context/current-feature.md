@@ -1,3 +1,15 @@
+# View as buyer beside the buyer's name
+
+**Built 2026-12-24, merged to `main`.** Asked for by kim: "put the view as
+buyer beside the name of the buyer, as a uiarc button". On
+`/admin/buyers/[id]` it is now the app's `Button` (Arc's, secondary) in the
+name's row, and the link in the Shop card is gone. At 390 and 768 it sits
+under the name. Local Chromium: one link, 44px tall, opens view-as, page no
+wider than 1440/768/390. Screenshots `buyer-prices/buyer-head-*.png`.
+Production screens not checked: the sandbox cannot reach the live site.
+
+---
+
 # Buyer prices on the product page
 
 ## Status
