@@ -25,6 +25,9 @@ still wrapped at 1600). Screenshots `product-stat-cards/*.png`. 1978 tests,
 ## Not verified
 
 - Production, until Vercel deploys.
+
+---
+
 # Buyer prices on the product page
 
 ## Status
