@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { setBuyerOwnPoNumber } from "@/actions/buyer-prices";
 import { BuyerPriceField } from "@/components/admin/BuyerPriceField";
@@ -21,8 +20,7 @@ export type BuyerPriceRow = {
 
 /**
  * The super admin's shop controls for one buyer (2026-12-24): whether checkout
- * asks for their own PO number, their own price per product, and a way to see
- * the shop as they do.
+ * asks for their own PO number, and their own price per product.
  */
 export function BuyerShopSettings({
   buyerId,
@@ -53,15 +51,7 @@ export function BuyerShopSettings({
 
   return (
     <section className="rounded-lg border border-hairline bg-canvas p-lg">
-      <div className="mb-md flex flex-wrap items-start justify-between gap-md">
-        <p className="font-mono text-eyebrow text-ink-tertiary">Shop</p>
-        <Link
-          href={`/admin/buyers/${buyerId}/view-as`}
-          className="inline-flex min-h-control-md items-center rounded-xxs text-body-sm text-brand-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-0"
-        >
-          View as buyer ›
-        </Link>
-      </div>
+      <p className="mb-md font-mono text-eyebrow text-ink-tertiary">Shop</p>
 
       <label className="flex min-h-control-md items-start gap-sm sm:min-h-0">
         <Switch

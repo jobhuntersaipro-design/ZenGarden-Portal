@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Eye } from "lucide-react";
 import { Role, WebOrderStatus } from "@/generated/prisma/enums";
 import { BuyerActivity } from "@/components/admin/BuyerActivity";
 import { BuyerShopSettings } from "@/components/admin/BuyerShopSettings";
@@ -14,6 +15,7 @@ import { listBuyerPriceRows } from "@/lib/queries/buyer-prices";
 import { buyerLogoUrl } from "@/lib/validation/buyer-files";
 import { LinkSpinner } from "@/components/portal/LinkSpinner";
 import { Rise } from "@/components/portal/Rise";
+import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/ui/person";
 import { formatDate } from "@/lib/dates";
 import { loadBuyerActivity } from "@/lib/queries/buyer-activity";
@@ -140,9 +142,18 @@ async function AdminBuyerPage({
               </div>
             ) : null}
             <p className="font-mono text-[length:var(--text-eyebrow)] text-ink-tertiary">Buyer</p>
-            <h1 className="font-display text-[length:var(--text-display-md)] font-[650] tracking-[-1.36px] text-ink break-words">
-              {buyer.name}
-            </h1>
+            <div className="flex flex-wrap items-center gap-x-md gap-y-xs">
+              <h1 className="min-w-0 font-display text-[length:var(--text-display-md)] font-[650] tracking-[-1.36px] text-ink break-words">
+                {buyer.name}
+              </h1>
+              <Button asChild variant="secondary">
+                <Link href={`/admin/buyers/${buyer.id}/view-as`}>
+                  <LinkSpinner />
+                  <Eye aria-hidden className="size-4" />
+                  View as buyer
+                </Link>
+              </Button>
+            </div>
             <p className="mt-xxs text-[length:var(--text-body-sm)] text-ink-secondary">
               Since {formatDate(since.toISOString())} · {plural(orders, "order")} ·{" "}
               {plural(buyer._count.contacts, "shop contact")}
