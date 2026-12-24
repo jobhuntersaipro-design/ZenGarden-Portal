@@ -91,6 +91,7 @@ export async function setBuyerPrice(
     });
 
     refresh(buyerId);
+    revalidatePath(`/products/${productId}`);
     return { success: true, data: amount === null ? null : amount.toFixed(2) };
   } catch (cause) {
     console.error("[buyer-prices] setBuyerPrice", cause);
