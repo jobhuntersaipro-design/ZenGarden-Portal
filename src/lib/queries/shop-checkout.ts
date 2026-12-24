@@ -22,7 +22,10 @@ export type ReviewBuyer = {
 };
 
 /** Where the order will go — shown on review so the client can check it. */
-export async function loadReviewBuyer(buyerId: string): Promise<ReviewBuyer | null> {
+export async function loadReviewBuyer(
+  buyerId: string,
+  // `ownPoNumber`: whether checkout asks for their own PO number (2026-12-24).
+): Promise<(ReviewBuyer & { ownPoNumber: boolean }) | null> {
   const buyer = await prisma.buyer.findUnique({
     where: { id: buyerId },
     // Deliberately not `remark`: it is the ops team's private note.
@@ -32,6 +35,7 @@ export async function loadReviewBuyer(buyerId: string): Promise<ReviewBuyer | nu
       contactName: true,
       email: true,
       paymentTerms: true,
+      ownPoNumber: true,
     },
   });
   return buyer ?? null;

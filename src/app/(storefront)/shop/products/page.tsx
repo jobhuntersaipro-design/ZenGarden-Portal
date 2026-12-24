@@ -35,7 +35,7 @@ async function ShopCataloguePage({
   }
 
   const [catalogue, categories] = await Promise.all([
-    listShopProducts(query, audience.market),
+    listShopProducts(query, audience.market, audience.buyerId),
     listShopCategories(audience.market),
   ]);
   const dots = Object.fromEntries(

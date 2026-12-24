@@ -47,6 +47,7 @@ const FIELD_LABELS: Record<string, string> = {
   paymentTerms: "payment terms",
   remark: "remark",
   username: "username",
+  ownPoNumber: "PO number setting",
 };
 
 /**

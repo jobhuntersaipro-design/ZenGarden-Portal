@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Role, WebOrderStatus } from "@/generated/prisma/enums";
 import { BuyerActivity } from "@/components/admin/BuyerActivity";
+import { BuyerShopSettings } from "@/components/admin/BuyerShopSettings";
 import { DeleteBuyer } from "@/components/admin/DeleteBuyer";
 import { BuyerContactsCard } from "@/components/buyers/BuyerContactsCard";
 import { BuyerDetailsCard } from "@/components/buyers/BuyerDetailsCard";
 import { BuyerDocumentsCard } from "@/components/buyers/BuyerDocumentsCard";
 import { BuyerLogo } from "@/components/buyers/BuyerLogo";
 import { listBuyerDocuments, listDocumentFolders } from "@/lib/queries/buyer-documents";
+import { listBuyerPriceRows } from "@/lib/queries/buyer-prices";
 import { buyerLogoUrl } from "@/lib/validation/buyer-files";
 import { LinkSpinner } from "@/components/portal/LinkSpinner";
 import { Rise } from "@/components/portal/Rise";
@@ -36,6 +38,7 @@ async function loadBuyer(id: string) {
       address: true,
       paymentTerms: true,
       market: true,
+      ownPoNumber: true,
       remark: true,
       logoKey: true,
       createdAt: true,
@@ -101,7 +104,10 @@ async function AdminBuyerPage({
   if (!buyer) notFound();
   const logoUrl = buyerLogoUrl(buyer.id, buyer.logoKey);
 
-  const activity = await loadBuyerActivity(id, { page, kind });
+  const [activity, priceRows] = await Promise.all([
+    loadBuyerActivity(id, { page, kind }),
+    listBuyerPriceRows(id, buyer.market),
+  ]);
   const orders = buyer._count.purchaseOrders + buyer._count.webOrders;
   // "Since" is their first order where there is one, otherwise the day the
   // row was created — a buyer entered from the shop has no PO to date them by.
@@ -198,6 +204,15 @@ async function AdminBuyerPage({
       </Rise>
 
       <Rise index={4} className="mt-lg">
+        <BuyerShopSettings
+          buyerId={buyer.id}
+          market={buyer.market}
+          ownPoNumber={buyer.ownPoNumber}
+          rows={priceRows}
+        />
+      </Rise>
+
+      <Rise index={5} className="mt-lg">
         <BuyerActivity
           entries={activity.entries}
           total={activity.total}
@@ -208,7 +223,7 @@ async function AdminBuyerPage({
         />
       </Rise>
 
-      <Rise index={5} className="mt-lg">
+      <Rise index={6} className="mt-lg">
         <DeleteBuyer
           buyerId={buyer.id}
           name={buyer.name}

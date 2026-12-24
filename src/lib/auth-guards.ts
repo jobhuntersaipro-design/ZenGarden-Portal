@@ -98,7 +98,7 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
  * for the sidebar.
  */
 export async function requireClient(): Promise<
-  SessionUser & { buyerId: string; market: string | null }
+  SessionUser & { buyerId: string; market: string | null; ownPoNumber: boolean }
 > {
   const user = await requireAccount();
   if (user.role !== Role.CLIENT) {
@@ -112,10 +112,16 @@ export async function requireClient(): Promise<
     // market moved by ops takes effect on the client's next request, not
     // within five minutes — the same reason `buyerId` is read here at all
     // rather than taken from the token.
-    select: { buyerId: true, buyer: { select: { market: true } } },
+    select: { buyerId: true, buyer: { select: { market: true, ownPoNumber: true } } },
   });
   if (!fresh?.buyerId) {
     throw new UnauthorizedError("This account is not linked to a buyer.");
   }
-  return { ...user, buyerId: fresh.buyerId, market: fresh.buyer?.market ?? null };
+  return {
+    ...user,
+    buyerId: fresh.buyerId,
+    market: fresh.buyer?.market ?? null,
+    // Whether checkout asks this buyer for their own PO number (2026-12-24).
+    ownPoNumber: fresh.buyer?.ownPoNumber ?? true,
+  };
 }

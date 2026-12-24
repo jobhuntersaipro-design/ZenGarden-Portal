@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { groupProducts, type ProductGroup } from "@/lib/product-groups";
 import { presignGet } from "@/lib/r2";
 import { SHOP_PER_PAGE, type ShopCatalogueQuery, type ShopSort } from "@/lib/shop-filters";
+import { withBuyerPrices } from "@/lib/buyer-prices";
 import { shopVisible } from "@/lib/shop-market";
 
 /**
@@ -339,13 +340,17 @@ function facetCounts<T extends string | number>(
 export async function listShopProducts(
   query: ShopCatalogueQuery,
   market: string,
+  buyerId: string,
 ): Promise<ShopCatalogue> {
   const [rows, categories] = await Promise.all([
-    prisma.product.findMany({
-      where: baseWhere(query, market),
-      select: GROUPING_SELECT,
-      orderBy: { name: "asc" },
-    }),
+    prisma.product
+      .findMany({
+        where: baseWhere(query, market),
+        select: GROUPING_SELECT,
+        orderBy: { name: "asc" },
+      })
+      // Before sorting and grouping, so "price" sorts on what this buyer pays.
+      .then((found) => withBuyerPrices(buyerId, found)),
     shopCategories(market),
   ]);
 
@@ -360,10 +365,13 @@ export async function listShopProducts(
   // on this page, however many groups they came from.
   const ids = pageGroups.flatMap((group) => group.variants.map((variant) => variant.id));
   const full = ids.length
-    ? await prisma.product.findMany({
-        where: { id: { in: ids } },
-        select: SHOP_PRODUCT_SELECT,
-      })
+    ? await withBuyerPrices(
+        buyerId,
+        await prisma.product.findMany({
+          where: { id: { in: ids } },
+          select: SHOP_PRODUCT_SELECT,
+        }),
+      )
     : [];
   const byId = new Map(
     await Promise.all(
@@ -444,6 +452,7 @@ export type ShopProductDetail = ShopProduct & {
 export async function relatedShopProducts(
   product: ShopProductDetail,
   market: string,
+  buyerId: string,
   /** The product's own flavours, which the page already shows in its picker. */
   siblingIds: readonly string[] = [],
 ): Promise<ShopProduct[]> {
@@ -464,7 +473,7 @@ export async function relatedShopProducts(
   });
   const siblings = new Set(siblingIds);
   const others = rows.filter((row) => !siblings.has(row.id)).slice(0, 4);
-  return Promise.all(others.map(toShopProduct));
+  return Promise.all((await withBuyerPrices(buyerId, others)).map(toShopProduct));
 }
 
 /**
@@ -488,8 +497,8 @@ export async function variantsOfProduct(product: {
   variant: string | null;
   packSize: number | null;
   market: string | null;
-}, buyerMarket: string): Promise<ShopVariant[]> {
-  const candidates = await prisma.product.findMany({
+}, buyerMarket: string, buyerId: string): Promise<ShopVariant[]> {
+  const found = await prisma.product.findMany({
     where: {
       ...shopVisible(buyerMarket),
       ...(product.familyId ? { familyId: product.familyId } : { brand: product.brand }),
@@ -500,6 +509,7 @@ export async function variantsOfProduct(product: {
     select: VARIANT_SELECT,
     orderBy: { name: "asc" },
   });
+  const candidates = await withBuyerPrices(buyerId, found);
 
   const group = groupProducts(candidates.map(groupable)).find((candidate) =>
     candidate.variants.some((variant) => variant.id === product.id),
@@ -519,8 +529,9 @@ export async function variantsOfProduct(product: {
 export async function loadShopProduct(
   id: string,
   market: string,
+  buyerId: string,
 ): Promise<ShopProductDetail | null> {
-  const row = await prisma.product.findFirst({
+  const found = await prisma.product.findFirst({
     // The same predicate here: a product that is not in *this buyer's* shop
     // has no page in it either, so a guessed or bookmarked id 404s rather
     // than leaking a price that is not on offer to them. This is the check
@@ -548,7 +559,8 @@ export async function loadShopProduct(
       },
     },
   });
-  if (!row) return null;
+  if (!found) return null;
+  const [row] = await withBuyerPrices(buyerId, [found]);
 
   const imageUrls = (
     await Promise.all(row.images.map((image) => thumbUrl([image])))

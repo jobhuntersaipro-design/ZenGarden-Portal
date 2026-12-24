@@ -64,7 +64,7 @@ export default async function StorefrontLayout({
   // in markets they cannot buy from. The components below already handle an
   // empty list — that is what the shop looked like before any product was
   // priced.
-  const audience = shopAudience(viewer.market);
+  const audience = shopAudience(viewer.market, viewer.buyerId);
   const [categories, summary] = await Promise.all([
     audience.kind === "scoped"
       ? listShopCategories(audience.market)

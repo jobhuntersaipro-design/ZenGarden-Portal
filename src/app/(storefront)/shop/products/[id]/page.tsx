@@ -36,7 +36,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const audience = await loadShopAudience();
-  const product = audience.kind === "scoped" ? await loadShopProduct(id, audience.market) : null;
+  const product = audience.kind === "scoped" ? await loadShopProduct(id, audience.market, audience.buyerId) : null;
   return { title: `${product?.name ?? "Product"} · Zen Garden` };
 }
 
@@ -54,7 +54,7 @@ async function ShopProductPage({
   // pages they navigate to; a direct URL gets nothing.
   if (audience.kind === "unassigned") notFound();
 
-  const product = await loadShopProduct(id, audience.market);
+  const product = await loadShopProduct(id, audience.market, audience.buyerId);
   // `loadShopProduct` applies the market predicate, so a product that is not
   // on offer — archived, needsReview, unpriced, or **in another market** —
   // 404s here rather than showing a price nobody can order at. This is the
@@ -65,10 +65,11 @@ async function ShopProductPage({
   // The flavours first: "More from {brand}" must not offer a sibling the
   // picker is already showing on this page. Both are scoped, so a flavour or
   // a related product in another market is not offered either.
-  const variants = await variantsOfProduct(product, audience.market);
+  const variants = await variantsOfProduct(product, audience.market, audience.buyerId);
   const related = await relatedShopProducts(
     product,
     audience.market,
+    audience.buyerId,
     variants.map((sibling) => sibling.id),
   );
   const dots = Object.fromEntries(

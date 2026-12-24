@@ -44,6 +44,7 @@ const { loadShopHome } = await import("@/lib/queries/shop-home");
 const { parseShopQuery } = await import("@/lib/shop-filters");
 
 const MARKET = "Vietnam";
+const BUYER_ID = "buyer-1";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -90,12 +91,12 @@ function scopesMarket(where: unknown): boolean {
 
 async function runEveryShopRead() {
   await listShopCategories(MARKET);
-  await listShopProducts(parseShopQuery({}), MARKET);
-  await listShopProducts(parseShopQuery({ q: "lavender", category: "Hair care" }), MARKET);
-  await loadShopProduct("p1", MARKET);
-  await variantsOfProduct(shopProduct, MARKET);
-  await relatedShopProducts({ ...shopProduct, description: null, imageUrls: [] }, MARKET);
-  await loadShopHome(MARKET);
+  await listShopProducts(parseShopQuery({}), MARKET, BUYER_ID);
+  await listShopProducts(parseShopQuery({ q: "lavender", category: "Hair care" }), MARKET, BUYER_ID);
+  await loadShopProduct("p1", MARKET, BUYER_ID);
+  await variantsOfProduct(shopProduct, MARKET, BUYER_ID);
+  await relatedShopProducts({ ...shopProduct, description: null, imageUrls: [] }, MARKET, BUYER_ID);
+  await loadShopHome(MARKET, BUYER_ID);
 }
 
 describe("every shop read is scoped to the buyer's market", () => {
@@ -120,7 +121,7 @@ describe("every shop read is scoped to the buyer's market", () => {
     // `lineItem.groupBy` reaches Product through a relation filter rather than
     // a top-level `where`, which is exactly the shape a scoping rule gets
     // written for the obvious queries and missed on.
-    await loadShopHome(MARKET);
+    await loadShopHome(MARKET, BUYER_ID);
 
     expect(lineItemGroupBy.mock.calls.length).toBeGreaterThan(0);
     for (const call of lineItemGroupBy.mock.calls) {

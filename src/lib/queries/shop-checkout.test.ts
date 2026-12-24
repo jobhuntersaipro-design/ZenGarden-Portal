@@ -38,6 +38,7 @@ describe("loadReviewBuyer", () => {
       contactName: true,
       email: true,
       paymentTerms: true,
+    ownPoNumber: true,
     });
   });
 

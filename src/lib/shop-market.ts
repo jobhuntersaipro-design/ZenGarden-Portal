@@ -17,16 +17,20 @@ import type { Prisma } from "@/generated/prisma/client";
  * signed in" never becomes "sees the whole catalogue" by omission.
  */
 export type ShopAudience =
-  | { kind: "scoped"; market: string }
+  | { kind: "scoped"; market: string; buyerId: string }
   | { kind: "unassigned" };
 
-export function shopAudience(market: string | null | undefined): ShopAudience {
+/** `buyerId` rides along so every shop read can price for this buyer (2026-12-24). */
+export function shopAudience(
+  market: string | null | undefined,
+  buyerId: string,
+): ShopAudience {
   // Whitespace is not a market. A buyer whose market was saved as "" would
   // otherwise scope to products whose market is "", which is a population
   // nothing can join and a silent way to get an empty shop with no
   // explanation on screen.
   const trimmed = market?.trim();
-  return trimmed ? { kind: "scoped", market: trimmed } : { kind: "unassigned" };
+  return trimmed ? { kind: "scoped", market: trimmed, buyerId } : { kind: "unassigned" };
 }
 
 /**

@@ -87,5 +87,5 @@ export const loadShopViewer = cache(async (): Promise<ShopViewer | "staff"> => {
 export async function loadShopAudience(): Promise<ShopAudience> {
   const viewer = await loadShopViewer();
   if (viewer === "staff" || viewer.kind === "guest") return { kind: "unassigned" };
-  return shopAudience(viewer.market);
+  return shopAudience(viewer.market, viewer.buyerId);
 }

@@ -2,6 +2,7 @@ import { CARTON_SELECT, pickCarton, type CartonSize } from "@/lib/carton";
 import { WebOrderStatus } from "@/generated/prisma/enums";
 import { lineTotal, piecesFor } from "@/lib/cartons";
 import { prisma } from "@/lib/prisma";
+import { linesWithBuyerPrices } from "@/lib/buyer-prices";
 import { Prisma } from "@/generated/prisma/client";
 import { thumbUrl } from "@/lib/queries/shop-catalogue";
 
@@ -239,6 +240,7 @@ export async function loadCart(
     where: { placedById, status: WebOrderStatus.DRAFT },
     select: {
       id: true,
+      buyerId: true,
       reference: true,
       buyerReference: true,
       notes: true,
@@ -254,7 +256,7 @@ export async function loadCart(
   if (!order) return EMPTY_CART;
 
   const { lines, subtotal, cartonCount } = await priceProductLines(
-    order.lines,
+    await linesWithBuyerPrices(order.buyerId, order.lines),
     buyerMarket,
   );
   return {
@@ -284,6 +286,7 @@ export async function cartSummary(
   const order = await prisma.webOrder.findFirst({
     where: { placedById, status: WebOrderStatus.DRAFT },
     select: {
+      buyerId: true,
       lines: {
         select: {
           productId: true,
@@ -296,7 +299,7 @@ export async function cartSummary(
   if (!order) return EMPTY_CART_SUMMARY;
 
   const { lines, subtotal, cartonCount } = priceProductLinesMoneyOnly(
-    order.lines,
+    await linesWithBuyerPrices(order.buyerId, order.lines),
     buyerMarket,
   );
   return {

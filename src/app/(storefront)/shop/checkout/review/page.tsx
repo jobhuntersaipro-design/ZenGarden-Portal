@@ -69,6 +69,7 @@ async function CheckoutReviewPage() {
         buyer={buyer}
         placedBy={placedBy}
         orderDate={formatDate(new Date())}
+        askPoNumber={buyer?.ownPoNumber ?? true}
       />
     </div>
   );

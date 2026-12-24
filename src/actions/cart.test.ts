@@ -23,6 +23,7 @@ const rolesWithPermission = vi.fn();
 vi.mock("@/lib/permissions/require", () => ({ rolesWithPermission }));
 
 const tx = {
+  buyerPrice: { findMany: vi.fn<(args: unknown) => Promise<unknown[]>>(async () => []) },
   webOrder: { findFirst: webOrderFindFirst, update: webOrderUpdate },
   webOrderLine: { update: lineUpdate, upsert: lineUpsert },
 };
@@ -31,6 +32,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: (fn: (client: typeof tx) => unknown) => fn(tx),
     product: { findUnique: productFindUnique, findMany: productFindMany },
+    buyerPrice: { findMany: vi.fn(async () => []) },
     user: { findMany: userFindMany },
     webOrder: {
       findUnique: prismaWebOrderFindUnique,
@@ -147,6 +149,7 @@ beforeEach(() => {
     buyerId: "b1",
     role: "CLIENT",
     market: "Vietnam",
+    ownPoNumber: true,
   });
   productFindUnique.mockResolvedValue(sellable);
   productFindMany.mockResolvedValue([sellable]);
@@ -303,6 +306,32 @@ describe("submitWebOrder", () => {
     expect(written.amount.toFixed(2)).toBe("2268.00"); // 12 x 189.00
     expect(written.packSize).toBe(6);
     expect(written.unit).toBe("carton");
+  });
+
+  it("snapshots this buyer's own price where one is set (2026-12-24)", async () => {
+    webOrderFindFirst.mockResolvedValue(cartWith([line()]));
+    tx.buyerPrice.findMany.mockResolvedValueOnce([
+      { productId: sellable.id, price: dec("150.00") },
+    ]);
+    await submitWebOrder(SENT);
+    expect(tx.buyerPrice.findMany.mock.calls.at(-1)![0]).toMatchObject({ where: { buyerId: "b1" } });
+    const written = lineUpdate.mock.calls[0][0].data;
+    expect(written.unitPrice.toFixed(2)).toBe("150.00");
+    expect(written.amount.toFixed(2)).toBe("1800.00"); // 12 x 150.00
+  });
+
+  it("sends no PO number for a buyer whose switch is off", async () => {
+    requireClient.mockResolvedValue({
+      id: "c1",
+      buyerId: "b1",
+      role: "CLIENT",
+      market: "Vietnam",
+      ownPoNumber: false,
+    });
+    webOrderFindFirst.mockResolvedValue(cartWith([line()]));
+    const result = await submitWebOrder({ buyerReference: "" });
+    expect(result.success).toBe(true);
+    expect(webOrderUpdate.mock.calls.at(-1)![0].data.buyerReference).toBeNull();
   });
 
   it("totals the order from those same figures", async () => {

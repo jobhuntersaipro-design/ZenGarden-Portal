@@ -4,7 +4,10 @@ const webOrderFindFirst = vi.fn();
 const presignGet = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { webOrder: { findFirst: webOrderFindFirst } },
+  prisma: {
+    webOrder: { findFirst: webOrderFindFirst },
+    buyerPrice: { findMany: vi.fn(async () => []) },
+  },
 }));
 vi.mock("@/lib/r2", () => ({ presignGet }));
 

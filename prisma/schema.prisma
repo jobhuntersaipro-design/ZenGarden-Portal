@@ -48,6 +48,7 @@ model User {
   stageEvents            PoStageEvent[]
   passwordResets         PasswordResetToken[]
   productPrices          ProductPrice[]
+  buyerPricesSet         BuyerPrice[]            @relation("buyerPricesSet")
   stockCounts            StockCount[]
   webOrdersPlaced        WebOrder[]              @relation("webOrdersPlaced")
   webOrdersReviewed      WebOrder[]              @relation("webOrdersReviewed")
@@ -172,6 +173,12 @@ model Buyer {
    * market is likewise visible to nobody. See `src/lib/shop-market.ts`.
    */
   market         String?
+  /**
+   * Whether their contacts type their own PO number at checkout (2026-12-24).
+   * Off hides the field: the order then carries no PO number and is tracked by
+   * its Order ID alone. Super admin only.
+   */
+  ownPoNumber    Boolean         @default(true)
   /// Internal note about this customer. Ops only — no shop query may select it.
   remark         String?
   /**
@@ -194,6 +201,7 @@ model Buyer {
   auditEvents    AuditEvent[]
   documents      BuyerDocument[]
   shipments      Shipment[]
+  prices         BuyerPrice[]
 
   @@index([market])
 }
@@ -640,6 +648,7 @@ model Product {
   needsReview      Boolean               @default(false) // created from a PO; details not filled in yet
   images           ProductImage[]
   prices           ProductPrice[]
+  buyerPrices      BuyerPrice[]
   lineItems        LineItem[]
   webOrderLines    WebOrderLine[]
   stockCounts      StockCount[]
@@ -690,6 +699,24 @@ model ProductPrice {
   setBy     User     @relation(fields: [setById], references: [id])
 
   @@index([productId, from])
+}
+
+/// One buyer's own price for one product (2026-12-24). Where a buyer has
+/// none they pay `Product.listPrice`; see `src/lib/buyer-prices.ts`. Changes
+/// are logged on the buyer's activity. Staff only: the shop reads it solely
+/// for the signed-in contact's own buyer.
+model BuyerPrice {
+  buyerId     String
+  buyer       Buyer    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  price       Decimal  @db.Decimal(14, 2)
+  updatedById String
+  updatedBy   User     @relation("buyerPricesSet", fields: [updatedById], references: [id])
+  updatedAt   DateTime @updatedAt
+
+  @@id([buyerId, productId])
+  @@index([productId])
 }
 
 model ProductImage {

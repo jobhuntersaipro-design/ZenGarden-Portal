@@ -71,6 +71,14 @@ export const submitOrderSchema = z.object({
 });
 
 /**
+ * For a buyer whose PO number switch is off (2026-12-24): the field is not
+ * shown, and whatever arrives is dropped — the order carries no PO number.
+ */
+export const submitOrderNoPoSchema = submitOrderSchema.extend({
+  buyerReference: z.string().optional().transform(() => null),
+});
+
+/**
  * What the review screen keeps on the open cart while it is typed into
  * (S-29, 2026-09-29), so a reload or a trip back to the cart does not empty
  * it. Blank is allowed here — the PO number is required at send, not while

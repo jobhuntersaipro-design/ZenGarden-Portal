@@ -81,9 +81,15 @@ export function ReviewSendForm({
   buyer,
   placedBy,
   orderDate,
+  askPoNumber,
 }: {
   cart: Cart;
   buyer: ReviewBuyer | null;
+  /**
+   * False for a buyer whose super admin switched it off (2026-12-24): no
+   * field, nothing required, and the order carries no PO number.
+   */
+  askPoNumber: boolean;
   /** The signed-in contact, printed as "Ordered by" (S-02). */
   placedBy: OrderPlacer | null;
   /** Today, already formatted, so the document and the server agree on it. */
@@ -117,7 +123,7 @@ export function ReviewSendForm({
   /** The second ask. Opened only once the form has nothing left to correct. */
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const missingPoNumber = buyerReference.trim() ? null : PO_NUMBER_REQUIRED;
+  const missingPoNumber = !askPoNumber || buyerReference.trim() ? null : PO_NUMBER_REQUIRED;
 
   const cartonCount = cart.lines.reduce((sum, line) => sum + line.cartons, 0);
 
@@ -129,7 +135,7 @@ export function ReviewSendForm({
     subtotal: cart.subtotal,
     buyer,
     placedBy,
-    poNumber: buyerReference || null,
+    poNumber: askPoNumber ? buyerReference || null : null,
     orderId: cart.reference,
     notes: notes || null,
     paymentTerms: buyer?.paymentTerms ?? null,
@@ -211,34 +217,36 @@ export function ReviewSendForm({
           leaving half the row empty. `min-w-0` on each item because a grid
           item defaults to `min-width: auto` and will not shrink below its
           content (the same trap Phase 25 hit on /admin/buyers/[id]). */}
-      <div className={buyer ? "grid gap-lg md:grid-cols-2 md:items-start" : ""}>
-        <div className="min-w-0">
-          <Card title="Order details">
-            <Field
-              id={PO_FIELD_ID}
-              label="Your own PO number"
-              hint={
-                cart.reference
-                  ? `Printed on your purchase order as its PO number. We also track this order by its Order ID, ${cart.reference}.`
-                  : "Printed on your purchase order as its PO number."
-              }
-              error={attempted ? (missingPoNumber ?? undefined) : undefined}
-            >
-              <Input
+      <div className={buyer && askPoNumber ? "grid gap-lg md:grid-cols-2 md:items-start" : ""}>
+        {askPoNumber ? (
+          <div className="min-w-0">
+            <Card title="Order details">
+              <Field
                 id={PO_FIELD_ID}
-                value={buyerReference}
-                onChange={(event) => setBuyerReference(event.target.value)}
-                maxLength={64}
-                className="font-mono"
-                aria-label="Your own PO number"
-                aria-invalid={attempted && missingPoNumber ? true : undefined}
-                aria-describedby={
-                  attempted && missingPoNumber ? `${PO_FIELD_ID}-error` : undefined
+                label="Your own PO number"
+                hint={
+                  cart.reference
+                    ? `Printed on your purchase order as its PO number. We also track this order by its Order ID, ${cart.reference}.`
+                    : "Printed on your purchase order as its PO number."
                 }
-              />
-            </Field>
-          </Card>
-        </div>
+                error={attempted ? (missingPoNumber ?? undefined) : undefined}
+              >
+                <Input
+                  id={PO_FIELD_ID}
+                  value={buyerReference}
+                  onChange={(event) => setBuyerReference(event.target.value)}
+                  maxLength={64}
+                  className="font-mono"
+                  aria-label="Your own PO number"
+                  aria-invalid={attempted && missingPoNumber ? true : undefined}
+                  aria-describedby={
+                    attempted && missingPoNumber ? `${PO_FIELD_ID}-error` : undefined
+                  }
+                />
+              </Field>
+            </Card>
+          </div>
+        ) : null}
 
         {buyer ? (
           <div className="min-w-0">
@@ -399,7 +407,9 @@ export function ReviewSendForm({
           {/* The three facts worth re-reading: what it is filed under, how
               much of it there is, and the figure the prices are fixed at. */}
           <dl className="flex flex-col gap-xs">
-            <SummaryRow label="Your PO number" value={buyerReference.trim()} mono />
+            {askPoNumber ? (
+              <SummaryRow label="Your PO number" value={buyerReference.trim()} mono />
+            ) : null}
             <SummaryRow
               label="Order"
               value={`${cart.lines.length} product${cart.lines.length === 1 ? "" : "s"} · ${cartonCount} carton${cartonCount === 1 ? "" : "s"}`}

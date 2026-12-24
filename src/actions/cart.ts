@@ -14,6 +14,7 @@ import { EACH_SEND_GAP_MS, sendEmail, sendEmailToAndCc } from "@/lib/email";
 import { preparePoEmail } from "@/lib/po-email";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { buyerPriceMap, effectivePrice } from "@/lib/buyer-prices";
 import { shopPath } from "@/lib/shop-routes";
 import { loadCart, type Cart } from "@/lib/queries/cart";
 import {
@@ -34,6 +35,7 @@ import {
   guestCartLinesSchema,
   PO_NUMBER_REQUIRED,
   setCartonsSchema,
+  submitOrderNoPoSchema,
   submitOrderSchema,
   checkoutDraftSchema,
   type CheckoutDraftInput,
@@ -343,7 +345,7 @@ export async function submitWebOrder(
   const { user, error } = await guard();
   if (!user) return { success: false, error: error! };
 
-  const parsed = submitOrderSchema.safeParse(input);
+  const parsed = (user.ownPoNumber ? submitOrderSchema : submitOrderNoPoSchema).safeParse(input);
   if (!parsed.success) {
     // A missing PO number says so by name. The form refuses it first; this is
     // the guard for anything that calls the action directly.
@@ -391,9 +393,15 @@ export async function submitWebOrder(
       );
       if (unavailable) throw new Error("UNAVAILABLE");
 
+      // What this buyer pays: their own price where one is set (2026-12-24).
+      const own = await buyerPriceMap(
+        user.buyerId,
+        cart.lines.map((line) => line.product.id),
+        tx,
+      );
       let subtotal = new Prisma.Decimal(0);
       for (const line of cart.lines) {
-        const price = line.product.listPrice.toFixed(2);
+        const price = effectivePrice(line.product.listPrice, own.get(line.product.id)).toFixed(2);
         const amount = lineTotal(line.cartons, price);
         subtotal = subtotal.plus(new Prisma.Decimal(amount));
         await tx.webOrderLine.update({

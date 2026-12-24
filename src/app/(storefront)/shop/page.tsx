@@ -30,7 +30,7 @@ async function ShopHome() {
     );
   }
 
-  const home = await loadShopHome(audience.market);
+  const home = await loadShopHome(audience.market, audience.buyerId);
   const dots = Object.fromEntries(await loadCertDots(home.bestSellers.map((product) => product.id)));
 
   return (

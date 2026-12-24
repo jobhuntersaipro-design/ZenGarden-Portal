@@ -1,0 +1,64 @@
+import { prisma } from "@/lib/prisma";
+import { buyerPriceMap, effectivePrice } from "@/lib/buyer-prices";
+import { shopVisible } from "@/lib/shop-market";
+import type { BuyerPriceRow } from "@/components/admin/BuyerShopSettings";
+
+/** Every active product in the buyer's market, with their own price beside the list price. */
+export async function listBuyerPriceRows(
+  buyerId: string,
+  market: string | null,
+): Promise<BuyerPriceRow[]> {
+  if (!market) return [];
+  const products = await prisma.product.findMany({
+    where: { market, active: true },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      listPrice: true,
+      needsReview: true,
+      buyerPrices: { where: { buyerId }, select: { price: true } },
+    },
+  });
+  return products.map((product) => ({
+    productId: product.id,
+    sku: product.sku,
+    name: product.name,
+    listPrice: product.listPrice.toFixed(2),
+    ownPrice: product.buyerPrices[0]?.price.toFixed(2) ?? null,
+    hidden: product.needsReview || product.listPrice.lessThanOrEqualTo(0),
+  }));
+}
+
+export type ViewAsRow = {
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  /** What this buyer pays, the figure their shop shows. */
+  price: string;
+  /** True when that is their own price rather than the list price. */
+  own: boolean;
+};
+
+/**
+ * What the buyer's shop offers and at what price: the shop's own visibility
+ * predicate and the shop's own price rule, so this cannot drift from it.
+ */
+export async function listViewAsRows(buyerId: string, market: string): Promise<ViewAsRow[]> {
+  const found = await prisma.product.findMany({
+    where: shopVisible(market),
+    orderBy: [{ category: "asc" }, { name: "asc" }],
+    select: { id: true, sku: true, name: true, category: true, listPrice: true },
+  });
+  const own = await buyerPriceMap(buyerId, found.map((row) => row.id));
+  return found.map((row) => ({
+    id: row.id,
+    sku: row.sku,
+    name: row.name,
+    category: row.category,
+    price: effectivePrice(row.listPrice, own.get(row.id)).toFixed(2),
+    own: own.has(row.id),
+  }));
+}

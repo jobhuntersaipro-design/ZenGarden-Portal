@@ -38,6 +38,7 @@ const { parseShopQuery } = await import("@/lib/shop-filters");
 
 /** The signed-in buyer's market. Every shop read is scoped to it. */
 const MARKET = "Vietnam";
+const BUYER_ID = "buyer-1";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -84,9 +85,9 @@ describe("no shop read asks for stock", () => {
       imageUrl: null,
     };
 
-    await listShopProducts(parseShopQuery({}), MARKET);
-    await variantsOfProduct(shopProduct, MARKET);
-    await relatedShopProducts({ ...shopProduct, description: null, imageUrls: [] }, MARKET);
+    await listShopProducts(parseShopQuery({}), MARKET, BUYER_ID);
+    await variantsOfProduct(shopProduct, MARKET, BUYER_ID);
+    await relatedShopProducts({ ...shopProduct, description: null, imageUrls: [] }, MARKET, BUYER_ID);
 
     expect(productFindMany.mock.calls.length).toBeGreaterThan(0);
     for (const select of selectsSent()) {
@@ -95,7 +96,7 @@ describe("no shop read asks for stock", () => {
   });
 
   it("leaves it out of the shop home", async () => {
-    await loadShopHome(MARKET);
+    await loadShopHome(MARKET, BUYER_ID);
 
     expect(productFindMany.mock.calls.length).toBeGreaterThan(0);
     for (const select of selectsSent()) {
@@ -119,8 +120,8 @@ describe("no shop read asks for stock", () => {
    * that pulled the relation would leak more than the column ever could.
    */
   it("leaves the count ledger out of every shop read", async () => {
-    await listShopProducts(parseShopQuery({}), MARKET);
-    await loadShopHome(MARKET);
+    await listShopProducts(parseShopQuery({}), MARKET, BUYER_ID);
+    await loadShopHome(MARKET, BUYER_ID);
 
     for (const select of selectsSent()) {
       expect(keysOf(select)).not.toContain("stockCounts");

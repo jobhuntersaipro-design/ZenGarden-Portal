@@ -1,6 +1,7 @@
 import { CARTON_SELECT, pickCarton } from "@/lib/carton";
 import { Prisma } from "@/generated/prisma/client";
 import { twelveMonthWindow } from "@/lib/analytics/products";
+import { buyerPriceMap } from "@/lib/buyer-prices";
 import { prisma } from "@/lib/prisma";
 import { shopVisible, thumbUrl, type ShopProduct } from "@/lib/queries/shop-catalogue";
 
@@ -189,7 +190,7 @@ async function brandCards(
 }
 
 /** Everything the home page needs, in one call — §5.2. */
-export async function loadShopHome(market: string): Promise<ShopHome> {
+export async function loadShopHome(market: string, buyerId: string): Promise<ShopHome> {
   const window = twelveMonthWindow();
 
   const [categoryRows, images, brands, bestSellers] = await Promise.all([
@@ -203,6 +204,7 @@ export async function loadShopHome(market: string): Promise<ShopHome> {
     brandCards(market),
     bestSellingProducts(window, market),
   ]);
+  const own = await buyerPriceMap(buyerId, bestSellers.products.map((product) => product.id));
 
   return {
     categories: categoryRows.map((row) => ({
@@ -210,7 +212,10 @@ export async function loadShopHome(market: string): Promise<ShopHome> {
       count: row._count._all,
       imageUrl: images.get(row.category) ?? null,
     })),
-    bestSellers: bestSellers.products,
+    bestSellers: bestSellers.products.map((product) => {
+      const price = own.get(product.id);
+      return price ? { ...product, listPrice: price.toFixed(2) } : product;
+    }),
     bestSellersAreFallback: bestSellers.isFallback,
     brands,
   };

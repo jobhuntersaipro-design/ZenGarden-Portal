@@ -3,23 +3,23 @@ import { shopAudience, shopVisible } from "@/lib/shop-market";
 
 describe("shopAudience", () => {
   it("scopes a buyer that carries a market", () => {
-    expect(shopAudience("Vietnam")).toEqual({ kind: "scoped", market: "Vietnam" });
+    expect(shopAudience("Vietnam", "b1")).toEqual({ kind: "scoped", market: "Vietnam", buyerId: "b1" });
   });
 
   it("is unassigned when nobody has set one", () => {
-    expect(shopAudience(null)).toEqual({ kind: "unassigned" });
-    expect(shopAudience(undefined)).toEqual({ kind: "unassigned" });
+    expect(shopAudience(null, "b1")).toEqual({ kind: "unassigned" });
+    expect(shopAudience(undefined, "b1")).toEqual({ kind: "unassigned" });
   });
 
   it("treats an empty or whitespace market as unassigned, not as a market", () => {
     // A buyer saved with "" would otherwise scope to products whose market is
     // "" — an empty shop with no explanation on screen.
-    expect(shopAudience("")).toEqual({ kind: "unassigned" });
-    expect(shopAudience("   ")).toEqual({ kind: "unassigned" });
+    expect(shopAudience("", "b1")).toEqual({ kind: "unassigned" });
+    expect(shopAudience("   ", "b1")).toEqual({ kind: "unassigned" });
   });
 
   it("trims, so a stray space cannot split one market into two", () => {
-    expect(shopAudience(" Mydin ")).toEqual({ kind: "scoped", market: "Mydin" });
+    expect(shopAudience(" Mydin ", "b1")).toEqual({ kind: "scoped", market: "Mydin", buyerId: "b1" });
   });
 });
 

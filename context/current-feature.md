@@ -1,3 +1,44 @@
+# Buyer PO number switch, buyer prices, view as buyer
+
+## Status
+
+**Built 2026-12-24, merged to `main`.** Asked for by kim after the customer
+Titan (buyer "321") asked to send their own POs. Spec: Claude Doc "Spec:
+buyer PO numbers, buyer prices, view as buyer". kim's answers: no PO file
+upload; switch off = no PO number, the order goes by its Order ID; switch
+starts on for every buyer; super admin only sets prices and uses view as
+buyer; the 20 copied "321" products stay, no data moved.
+
+- `Buyer.ownPoNumber` (default true). Off: checkout hides "Your own PO
+  number", the server parses with `submitOrderNoPoSchema` (always null).
+- `BuyerPrice` (buyerId+productId PK, price, updatedBy). One current row;
+  history is the buyer's activity log (`CUSTOMER_UPDATED`, `price for SKU`).
+- Rule: buyer price if set, else listPrice, applied after each shop query
+  (`withBuyerPrices`, `linesWithBuyerPrices`, `buyerPriceMap` in
+  `src/lib/buyer-prices.ts`) and snapshotted at send. Who sees a product is
+  unchanged: `shopVisible` still needs a list price above zero.
+- `/admin/buyers/[id]`: "Shop" card (switch, per-product price, blank =
+  list price). `/admin/buyers/[id]/view-as`: read-only price list by
+  category, the prices this buyer pays.
+
+## Verified
+
+Local Postgres (the sandbox cannot reach Neon), Chromium at 1440 and 390.
+Super admin set NOKO HANDWASH LAVENDER to RM 8.50 for 321: 321's shop and
+cart read RM 8.50, a second buyer in market 321 reads RM 10.00. Switch off:
+no PO field at 390 or 1440; the sent order W-2612-00001 has no PO number,
+unit price 8.5000, amount 8.50. Activity log rows for both edits. No page
+overflow at 390/1440. 1978 tests, `tsc`, eslint, build (with a type stub
+for `xlsx`, which this sandbox cannot download). Screenshots
+`buyer-prices/*.png`.
+
+## Not verified
+
+- The production migration (runs on deploy) and production itself beyond a
+  read: no test data made there.
+
+---
+
 # No length limit on the family code, qualifier, family name or SKU
 
 ## Status
