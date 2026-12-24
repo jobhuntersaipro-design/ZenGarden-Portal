@@ -1,3 +1,33 @@
+# Product page stat tiles: three across, money steps down
+
+## Status
+
+**Fixed 2026-12-24, merged to `main`.** kim's screenshot: on `/products/[id]`
+"RM 170,190.00" ran out of the Revenue tile into Units, and labels wrapped.
+
+- The Revenue value was a bare `CountUp`, so `KpiTile` never saw `KpiMoney`
+  and never applied the `@kpi-money` step-down. Now `KpiMoney`.
+- Six tiles across from `lg` was a sixth of a capped content column: 101px at
+  1024, 143 at 1280, 177 even at 1920. Now `sm:grid-cols-3`, never six.
+- 390: Revenue is full width, which left Attach rate alone beside an empty
+  cell. Attach rate is `mobileFull` now.
+- "3431.3 units per order" is grouped: "3,431.3".
+
+## Verified
+
+Local Postgres + seed, Chromium, signed in as super admin, highest-revenue
+product. Before: revenue overflowed at 1024/1280/1440, labels wrapped in 6/3/1
+tiles. After at 390/768/1024/1440/1920: no value past its tile, no wrapped
+label, page width = viewport. Six across at 2xl was tried and dropped (labels
+still wrapped at 1600). Screenshots `product-stat-cards/*.png`. 1978 tests,
+`tsc`, eslint, build (with the usual `xlsx` stub).
+
+## Not verified
+
+- Production, until Vercel deploys.
+
+---
+
 # Buyer PO number switch, buyer prices, view as buyer
 
 ## Status

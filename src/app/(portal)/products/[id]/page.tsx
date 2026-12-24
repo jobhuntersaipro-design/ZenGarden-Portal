@@ -6,7 +6,7 @@ import { CertDots } from "@/components/certificates/CertDots";
 import { loadProductCerts } from "@/lib/queries/certificates";
 import { BackLink } from "@/components/portal/BackLink";
 import { PageHeader } from "@/components/portal/PageHeader";
-import { KpiTile } from "@/components/dashboard/KpiTile";
+import { KpiMoney, KpiTile } from "@/components/dashboard/KpiTile";
 import { CountUp } from "@/components/portal/CountUp";
 import { FamilyCard } from "@/components/products/FamilyCard";
 import { OpenShopOrders } from "@/components/products/OpenShopOrders";
@@ -350,11 +350,16 @@ async function ProductPage({
         </div>
       ) : null}
 
-      <div className="mt-lg grid grid-cols-2 gap-md lg:grid-cols-6">
+      {/* Three across, never six: the content column is capped, so a sixth of
+          it is 101px at 1024 and 177px even at 1920. Every label wrapped and
+          the revenue figure ran into the next tile (2026-12-24). */}
+      <div className="mt-lg grid grid-cols-2 gap-md sm:grid-cols-3">
         {[
           {
             label: "Revenue · 12m",
-            value: <CountUp value={data.stats.revenue} format="money" />,
+            // `KpiMoney`, not a bare `CountUp`: it is what lets the tile step
+            // the figure down when the tile is narrow.
+            value: <KpiMoney value={data.stats.revenue} />,
             caption: `${data.revenueShare.toFixed(1)}% of all sales`,
             // A full MYR figure does not fit half a phone, and money must not
             // wrap (2026-09-06 review, B5).
@@ -363,7 +368,7 @@ async function ProductPage({
           {
             label: "Units · 12m",
             value: <CountUp value={data.stats.units} format="grouped" />,
-            caption: `${data.stats.unitsPerOrder.toFixed(1)} units per order`,
+            caption: `${data.stats.unitsPerOrder.toLocaleString("en-MY", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} units per order`,
           },
           {
             label: "Orders · 12m",
@@ -400,6 +405,9 @@ async function ProductPage({
               />
             ),
             caption: "of all POs in 12 months",
+            // Revenue takes a phone row alone, which left this tile alone on
+            // the last row beside an empty cell. Full width closes that row.
+            mobileFull: true,
           },
         ].map((tile) => (
           <KpiTile
