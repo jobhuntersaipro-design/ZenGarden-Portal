@@ -10,6 +10,7 @@ import { KpiMoney, KpiTile } from "@/components/dashboard/KpiTile";
 import { CountUp } from "@/components/portal/CountUp";
 import { FamilyCard } from "@/components/products/FamilyCard";
 import { OpenShopOrders } from "@/components/products/OpenShopOrders";
+import { ProductBuyerPrices } from "@/components/products/ProductBuyerPrices";
 import { OrderHistoryTable } from "@/components/products/OrderHistoryTable";
 import { ProductStockCard } from "@/components/stock/ProductStockCard";
 import { loadProductStock } from "@/lib/queries/stock";
@@ -28,6 +29,7 @@ import { getSessionUser } from "@/lib/auth-guards";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatMYR } from "@/lib/money";
 import { presignGet } from "@/lib/r2";
+import { listProductBuyerPrices } from "@/lib/queries/buyer-prices";
 import { loadProduct } from "@/lib/queries/product-detail";
 import { listFamilies } from "@/lib/queries/product-families";
 import { listAllLabels } from "@/lib/queries/products";
@@ -100,6 +102,10 @@ async function ProductPage({
   const cbm = cartonCbm(carton);
 
   const isSuperAdmin = user?.role === Role.SUPER_ADMIN;
+  // Read only for the person who can set them: nobody else is sent the figures.
+  const buyerPrices = isSuperAdmin
+    ? await listProductBuyerPrices(id, data.product.market)
+    : null;
   const mode: TrendMode =
     firstParam(query, "trend") === "units" ? "units" : "price";
 
@@ -343,6 +349,17 @@ async function ProductPage({
           </dl>
         </section>
       </div>
+
+      {buyerPrices ? (
+        <div className="mt-lg">
+          <ProductBuyerPrices
+            productId={data.product.id}
+            market={data.product.market}
+            listPrice={data.product.listPrice.toFixed(2)}
+            rows={buyerPrices}
+          />
+        </div>
+      ) : null}
 
       {data.family ? (
         <div className="mt-lg">

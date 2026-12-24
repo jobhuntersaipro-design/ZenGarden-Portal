@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { setBuyerOwnPoNumber, setBuyerPrice } from "@/actions/buyer-prices";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { setBuyerOwnPoNumber } from "@/actions/buyer-prices";
+import { BuyerPriceField } from "@/components/admin/BuyerPriceField";
 import { Switch } from "@/components/ui/switch";
 import { formatMYR } from "@/lib/money";
 import { toast } from "@/lib/toast";
@@ -99,70 +98,29 @@ export function BuyerShopSettings({
       {rows.length > 0 ? (
         <ul className="mt-md flex flex-col divide-y divide-hairline border-y border-hairline">
           {rows.map((row) => (
-            <PriceRow key={row.productId} buyerId={buyerId} row={row} />
+            <BuyerPriceField
+              key={row.productId}
+              buyerId={buyerId}
+              productId={row.productId}
+              ownPrice={row.ownPrice}
+              name={row.name}
+              caption={
+                <span className="font-mono">
+                  <span className="break-all">{row.sku}</span>{" "}
+                  <span className="whitespace-nowrap">· list {formatMYR(row.listPrice)}</span>
+                  {row.hidden ? <span className="whitespace-nowrap"> · not in the shop</span> : null}
+                </span>
+              }
+              inputLabel={`${row.name}, this buyer's price in RM`}
+              savedMessage={(price) =>
+                price
+                  ? `${row.sku} now ${formatMYR(price)} for this buyer`
+                  : `${row.sku} back to the list price`
+              }
+            />
           ))}
         </ul>
       ) : null}
     </section>
-  );
-}
-
-function PriceRow({ buyerId, row }: { buyerId: string; row: BuyerPriceRow }) {
-  const [saved, setSaved] = useState(row.ownPrice ?? "");
-  const [value, setValue] = useState(saved);
-  const [pending, startTransition] = useTransition();
-  const dirty = value.trim() !== saved;
-  const inputId = `price-${row.productId}`;
-
-  const save = () => {
-    if (!dirty || pending) return;
-    startTransition(async () => {
-      const result = await setBuyerPrice(buyerId, row.productId, value);
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-      const next = result.data ?? "";
-      setSaved(next);
-      setValue(next);
-      toast.success(
-        result.data
-          ? `${row.sku} now ${formatMYR(result.data)} for this buyer`
-          : `${row.sku} back to the list price`,
-      );
-    });
-  };
-
-  return (
-    <li className="flex flex-col gap-xs py-sm sm:flex-row sm:items-center sm:gap-md">
-      <label htmlFor={inputId} className="min-w-0 sm:flex-1">
-        <span className="block break-words text-body-sm text-ink">{row.name}</span>
-        <span className="block font-mono text-caption text-ink-tertiary">
-          <span className="break-all">{row.sku}</span>{" "}
-          <span className="whitespace-nowrap">· list {formatMYR(row.listPrice)}</span>
-          {row.hidden ? <span className="whitespace-nowrap"> · not in the shop</span> : null}
-        </span>
-      </label>
-      <form
-        className="flex items-center gap-xs"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-      >
-        <Input
-          id={inputId}
-          inputMode="decimal"
-          placeholder="List price"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-label={`${row.name}, this buyer's price in RM`}
-          className="w-32 tabular-nums"
-        />
-        <Button type="submit" variant="secondary" pending={pending} disabled={!dirty}>
-          Save
-        </Button>
-      </form>
-    </li>
   );
 }

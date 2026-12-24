@@ -25,6 +25,26 @@ still wrapped at 1600). Screenshots `product-stat-cards/*.png`. 1978 tests,
 ## Not verified
 
 - Production, until Vercel deploys.
+# Buyer prices on the product page
+
+## Status
+
+**Built 2026-12-24, merged to `main`.** Asked for by kim. `/products/[id]` has
+a "Buyer prices" card for super admins: one row per buyer in the product's
+market, price and Save, blank = list price. Same `setBuyerPrice` action and
+the same `BuyerPriceField` row as the Shop card on `/admin/buyers/[id]`.
+Nobody else is sent the figures.
+
+## Verified
+
+Local Postgres, Chromium at 1440 and 390, as super admin: saved RM 9.20 for a
+second 321 buyer, kept after reload and shown in that buyer's shop; 0 refused;
+blank went back to the list price. No overflow, controls 44px. Screenshots
+`buyer-prices/product-*.png`.
+
+## Not verified
+
+Production screens: the sandbox cannot reach the live site.
 
 ---
 
