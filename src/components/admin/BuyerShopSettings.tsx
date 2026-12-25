@@ -2,21 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { setBuyerOwnPoNumber } from "@/actions/buyer-prices";
-import { BuyerPriceField } from "@/components/admin/BuyerPriceField";
+import { BuyerPriceList } from "@/components/admin/BuyerPriceList";
 import { Switch } from "@/components/ui/switch";
-import { formatMYR } from "@/lib/money";
+import type { BuyerPriceRow } from "@/lib/buyer-price-rows";
 import { toast } from "@/lib/toast";
-
-export type BuyerPriceRow = {
-  productId: string;
-  sku: string;
-  name: string;
-  listPrice: string;
-  /** Their own price, or null when they pay the list price. */
-  ownPrice: string | null;
-  /** True when the shop would not show it (needs review, or no list price). */
-  hidden: boolean;
-};
 
 /**
  * The super admin's shop controls for one buyer (2026-12-24): whether checkout
@@ -24,11 +13,13 @@ export type BuyerPriceRow = {
  */
 export function BuyerShopSettings({
   buyerId,
+  buyerName,
   market,
   ownPoNumber,
   rows,
 }: {
   buyerId: string;
+  buyerName: string;
   market: string | null;
   ownPoNumber: boolean;
   rows: BuyerPriceRow[];
@@ -75,7 +66,7 @@ export function BuyerShopSettings({
       <h2 className="mt-lg text-heading-sm font-[650] text-ink">Prices</h2>
       <p className="mt-xxs text-body-sm text-ink-tertiary">
         {market
-          ? `Products in ${market}. Leave a price blank and they pay the list price. Only this buyer sees their own price.`
+          ? `Products in ${market}. Each box holds the price they pay now. Clear it to go back to the list price. Only this buyer sees their own price.`
           : "Give this buyer a market first. Their prices are set on the products in it."}
       </p>
 
@@ -86,30 +77,7 @@ export function BuyerShopSettings({
       ) : null}
 
       {rows.length > 0 ? (
-        <ul className="mt-md flex flex-col divide-y divide-hairline border-y border-hairline">
-          {rows.map((row) => (
-            <BuyerPriceField
-              key={row.productId}
-              buyerId={buyerId}
-              productId={row.productId}
-              ownPrice={row.ownPrice}
-              name={row.name}
-              caption={
-                <span className="font-mono">
-                  <span className="break-all">{row.sku}</span>{" "}
-                  <span className="whitespace-nowrap">· list {formatMYR(row.listPrice)}</span>
-                  {row.hidden ? <span className="whitespace-nowrap"> · not in the shop</span> : null}
-                </span>
-              }
-              inputLabel={`${row.name}, this buyer's price in RM`}
-              savedMessage={(price) =>
-                price
-                  ? `${row.sku} now ${formatMYR(price)} for this buyer`
-                  : `${row.sku} back to the list price`
-              }
-            />
-          ))}
-        </ul>
+        <BuyerPriceList buyerId={buyerId} buyerName={buyerName} rows={rows} />
       ) : null}
     </section>
   );

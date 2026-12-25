@@ -1,3 +1,33 @@
+# Buyer prices: pages, search, filter, and a confirm
+
+## Status
+
+**Built 2026-12-25, merged to `main`.** Asked for by kim: page the Prices
+list with a UiARC component, add a search box and a filter box, always show
+the current price, and "prompt user to double confirm" a change.
+
+- `BuyerPriceList`: Arc `SearchField`, `FilterToolbar` and `Pagination`, ten
+  a page, in the browser (the page's `?page=` belongs to the activity feed).
+  Filters: Price (own or list), Brand, Category; a field with one value is
+  not offered. The rule is `filterPriceRows` in `src/lib/buyer-price-rows.ts`.
+- `BuyerPriceField` holds the price paid now, not a "List price" placeholder.
+  Save opens "Change this price?" with the old and new price; Cancel, the
+  cross and Escape put the old price back. Clearing the box, or typing the
+  list price, goes back to the list price, so later list changes still reach
+  the buyer. The product page's Buyer prices card uses the same row.
+
+## Verified
+
+Local Postgres, Chromium at 1440 and 390, 16 products in market 321: paging,
+search, the Price filter, cancel, save 7.80, 0 refused, clearing back to the
+list price, Escape. No overflow at 390. Screenshots `buyer-prices/prices-*.png`.
+
+## Not verified
+
+Production screens: the sandbox cannot reach the live site.
+
+---
+
 # Product page stat tiles: three across, money steps down
 
 ## Status

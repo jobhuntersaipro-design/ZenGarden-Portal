@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { buyerPriceMap, effectivePrice } from "@/lib/buyer-prices";
 import { shopVisible } from "@/lib/shop-market";
-import type { BuyerPriceRow } from "@/components/admin/BuyerShopSettings";
+import type { BuyerPriceRow } from "@/lib/buyer-price-rows";
 import type { ProductBuyerPriceRow } from "@/components/products/ProductBuyerPrices";
 
 /** Every active product in the buyer's market, with their own price beside the list price. */
@@ -17,6 +17,8 @@ export async function listBuyerPriceRows(
       id: true,
       sku: true,
       name: true,
+      brand: true,
+      category: true,
       listPrice: true,
       needsReview: true,
       buyerPrices: { where: { buyerId }, select: { price: true } },
@@ -26,6 +28,8 @@ export async function listBuyerPriceRows(
     productId: product.id,
     sku: product.sku,
     name: product.name,
+    brand: product.brand,
+    category: product.category,
     listPrice: product.listPrice.toFixed(2),
     ownPrice: product.buyerPrices[0]?.price.toFixed(2) ?? null,
     hidden: product.needsReview || product.listPrice.lessThanOrEqualTo(0),

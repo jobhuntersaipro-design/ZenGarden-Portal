@@ -217,6 +217,7 @@ async function AdminBuyerPage({
       <Rise index={4} className="mt-lg">
         <BuyerShopSettings
           buyerId={buyer.id}
+          buyerName={buyer.name}
           market={buyer.market}
           ownPoNumber={buyer.ownPoNumber}
           rows={priceRows}

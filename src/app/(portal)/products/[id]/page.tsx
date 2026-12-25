@@ -354,6 +354,7 @@ async function ProductPage({
         <div className="mt-lg">
           <ProductBuyerPrices
             productId={data.product.id}
+            productName={data.product.name}
             market={data.product.market}
             listPrice={data.product.listPrice.toFixed(2)}
             rows={buyerPrices}
