@@ -38,7 +38,6 @@ async function admin() {
 
 function refresh(buyerId: string) {
   revalidatePath(`/admin/buyers/${buyerId}`);
-  revalidatePath(`/admin/buyers/${buyerId}/view-as`);
   revalidatePath(shopPath.home(), "layout");
 }
 

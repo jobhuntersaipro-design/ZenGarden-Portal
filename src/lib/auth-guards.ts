@@ -1,6 +1,10 @@
 import { Role } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readViewAs } from "@/lib/view-as";
+
+/** What every shop action answers while a super admin is viewing as a buyer. */
+export const VIEW_ONLY = "You are only viewing as this buyer. You can't order or change anything.";
 
 /**
  * Thrown by the guards and caught by Server Actions, which turn it into
@@ -100,6 +104,9 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
 export async function requireClient(): Promise<
   SessionUser & { buyerId: string; market: string | null; ownPoNumber: boolean }
 > {
+  // A super admin viewing as a buyer looks and changes nothing. Checked first:
+  // a real client session under the same bar must not be written to either.
+  if (await readViewAs()) throw new UnauthorizedError(VIEW_ONLY);
   const user = await requireAccount();
   if (user.role !== Role.CLIENT) {
     throw new UnauthorizedError("This is not a shop account.");
@@ -124,4 +131,12 @@ export async function requireClient(): Promise<
     // Whether checkout asks this buyer for their own PO number (2026-12-24).
     ownPoNumber: fresh.buyer?.ownPoNumber ?? true,
   };
+}
+
+/**
+ * The buyer whose shop this is, for a **read**: a client's own, or the one a
+ * super admin is viewing as. Anything that writes calls `requireClient`.
+ */
+export async function requireShopBuyer(): Promise<{ buyerId: string }> {
+  return (await readViewAs()) ?? (await requireClient());
 }

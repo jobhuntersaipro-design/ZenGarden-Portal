@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { Role } from "@/generated/prisma/enums";
 import { authConfig } from "@/lib/auth.config";
+import { VIEW_AS_COOKIE, verifyViewAs } from "@/lib/view-as-token";
 // `shop-routes.ts` has no imports of its own, so pulling one function from it
 // keeps this file's promise of reading only `process.env` and the JWT.
 
@@ -47,6 +48,14 @@ const startsWithPath = (pathname: string, prefix: string) =>
 const isShared = (pathname: string) =>
   startsWithPath(pathname, PASSWORD_CHANGE_PATH) || pathname.startsWith("/api/");
 
+/** Where the portal's View as buyer button lands on the shop host. */
+const VIEW_AS_PATH = "/api/shop/view-as";
+
+const toShop = (url: URL) =>
+  NextResponse.rewrite(
+    new URL(`${SHOP_PREFIX}${url.pathname === "/" ? "" : url.pathname}${url.search}`, url),
+  );
+
 export default auth((request) => {
   const { pathname, search } = request.nextUrl;
   const session = request.auth;
@@ -57,6 +66,19 @@ export default auth((request) => {
   const onShopHost = Boolean(SHOP_HOST) && host === SHOP_HOST;
 
   const isPublic = PUBLIC_PATHS.some((path) => startsWithPath(pathname, path));
+
+  // A super admin viewing the shop as a buyer (2026-12-25) has no session on
+  // this host. The signature is all that is read here; the row check is
+  // `readViewAs`, and an ended view falls to sign-in from the layout.
+  if (onShopHost && pathname === VIEW_AS_PATH) return NextResponse.next();
+  if (
+    onShopHost &&
+    !isPublic &&
+    !startsWithPath(pathname, PASSWORD_CHANGE_PATH) &&
+    verifyViewAs(request.cookies.get(VIEW_AS_COOKIE)?.value, "view")
+  ) {
+    return isShared(pathname) ? NextResponse.next() : toShop(request.nextUrl);
+  }
 
   if (!session?.user) {
     if (isPublic) return NextResponse.next();
@@ -127,9 +149,7 @@ export default auth((request) => {
   // visitor reaches this line, so the unauthenticated early return above does
   // not cover it.
   if (onShopHost && !isPublic && !isShared(pathname)) {
-    return NextResponse.rewrite(
-      new URL(`${SHOP_PREFIX}${pathname === "/" ? "" : pathname}${search}`, request.nextUrl),
-    );
+    return toShop(request.nextUrl);
   }
 
   // 404, never 403: a member must not learn that /admin is a real route.

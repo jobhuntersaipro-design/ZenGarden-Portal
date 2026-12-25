@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { UnauthorizedError, requireClient } from "@/lib/auth-guards";
+import { UnauthorizedError, requireShopBuyer } from "@/lib/auth-guards";
 import { unauthorizedStatus } from "@/lib/permissions/require";
 import { findBuyerOrderDocument } from "@/lib/queries/purchase-order-documents";
 import { presignGet } from "@/lib/r2";
@@ -11,7 +11,7 @@ export type ShopOrderDocumentUrlResponse = { url: string; mimeType: string };
  *
  * Separate from `/api/purchase-orders/[id]/documents/[documentId]/url`, which
  * is `po.view` and does not know which buyer an order belongs to. This one
- * asks `requireClient()` and then `findBuyerOrderDocument`, so the row has to
+ * asks `requireShopBuyer()` and then `findBuyerOrderDocument`, so the row has to
  * hang off a purchase order whose `buyerId` is the caller's. Another buyer's
  * file, or a file on a different order, is 404. Account documents
  * (`BuyerDocument`) are not reachable here.
@@ -25,7 +25,7 @@ export async function GET(
 ) {
   let buyerId: string;
   try {
-    ({ buyerId } = await requireClient());
+    ({ buyerId } = await requireShopBuyer());
   } catch (cause) {
     if (cause instanceof UnauthorizedError) {
       return NextResponse.json(

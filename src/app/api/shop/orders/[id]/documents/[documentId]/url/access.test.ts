@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireClient, findBuyerOrderDocument, presignGet } = vi.hoisted(() => ({
-  requireClient: vi.fn(),
+const { requireShopBuyer, findBuyerOrderDocument, presignGet } = vi.hoisted(() => ({
+  requireShopBuyer: vi.fn(),
   findBuyerOrderDocument: vi.fn(),
   presignGet: vi.fn(),
 }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth-guards", () => {
   }
   return {
     UnauthorizedError,
-    requireClient: () => requireClient(),
+    requireShopBuyer: () => requireShopBuyer(),
   };
 });
 vi.mock("@/lib/queries/purchase-order-documents", () => ({
@@ -35,7 +35,7 @@ const call = (orderId: string, documentId: string, search = "") =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  requireClient.mockRejectedValue(new UnauthorizedError("You are not signed in."));
+  requireShopBuyer.mockRejectedValue(new UnauthorizedError("You are not signed in."));
   findBuyerOrderDocument.mockResolvedValue(null);
   presignGet.mockResolvedValue("https://r2.example/get");
 });
@@ -50,7 +50,7 @@ describe("shop order document url", () => {
   });
 
   it("does not return another buyer's file", async () => {
-    requireClient.mockResolvedValue({ buyerId: "buyer-a" });
+    requireShopBuyer.mockResolvedValue({ buyerId: "buyer-a" });
     const response = await call("po-b", "doc-b");
     expect(response.status).toBe(404);
     expect(findBuyerOrderDocument).toHaveBeenCalledExactlyOnceWith("buyer-a", "po-b", "doc-b");
@@ -58,7 +58,7 @@ describe("shop order document url", () => {
   });
 
   it("returns a link for the buyer's own file", async () => {
-    requireClient.mockResolvedValue({ buyerId: "buyer-a" });
+    requireShopBuyer.mockResolvedValue({ buyerId: "buyer-a" });
     findBuyerOrderDocument.mockResolvedValue({
       r2Key: "orders/po-a/documents/spec.pdf",
       mimeType: "application/pdf",
@@ -75,7 +75,7 @@ describe("shop order document url", () => {
   });
 
   it("redirects a download of the buyer's own file", async () => {
-    requireClient.mockResolvedValue({ buyerId: "buyer-a" });
+    requireShopBuyer.mockResolvedValue({ buyerId: "buyer-a" });
     findBuyerOrderDocument.mockResolvedValue({
       r2Key: "orders/po-a/documents/spec.pdf",
       mimeType: "application/pdf",

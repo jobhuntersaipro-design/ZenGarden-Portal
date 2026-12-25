@@ -62,16 +62,20 @@ export function ShopHeader({
   // My orders, back into the cart in one tap.
   const rows: ShopAccountMenuRow[] =
     viewer.kind === "client"
-      ? [
-          {
-            key: "reorder-last",
-            label: "Reorder your last order",
-            icon: RotateCcw,
-            boxed: true,
-            onSelect: () => reorder.run(reorderLast),
-          },
-          ...ACCOUNT_ROWS,
-        ]
+      ? viewer.viewingAs
+        ? // My orders alone: there is no account here, and the bar above
+          // holds the way out.
+          ACCOUNT_ROWS.slice(0, 1)
+        : [
+            {
+              key: "reorder-last",
+              label: "Reorder your last order",
+              icon: RotateCcw,
+              boxed: true,
+              onSelect: () => reorder.run(reorderLast),
+            },
+            ...ACCOUNT_ROWS,
+          ]
       : [];
   // The cart pill and the phone's icon links are Arc's button (primary pill,
   // ghost icon).

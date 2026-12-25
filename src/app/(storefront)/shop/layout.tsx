@@ -11,6 +11,7 @@ import { MobileCartBar } from "@/components/shop/MobileCartBar";
 import { ShopFooter } from "@/components/shop/ShopFooter";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ShopUtilityBar } from "@/components/shop/ShopUtilityBar";
+import { ViewAsBar } from "@/components/shop/ViewAsBar";
 import { ShopViewerProvider } from "@/components/shop/ShopViewer";
 import { env } from "@/lib/env";
 import { cartSummary } from "@/lib/queries/cart";
@@ -82,7 +83,7 @@ export default async function StorefrontLayout({
               the search field, the cart pill and the category strip before
               ever reaching the page they asked for. */}
           <SkipLink />
-          <ShopUtilityBar />
+          {viewer.viewingAs ? <ViewAsBar buyerName={viewer.buyerName} /> : <ShopUtilityBar />}
           <ShopHeader categories={categories} summary={summary} />
           <NavProgressProvider>
             <PullToRefresh />
@@ -96,11 +97,11 @@ export default async function StorefrontLayout({
               <PageTransition>{children}</PageTransition>
             </main>
           </NavProgressProvider>
-          <ShopFooter categories={categories} />
+          <ShopFooter categories={categories} viewingAs={viewer.viewingAs} />
           <MobileCartBar />
           {/* Renders nothing; moves a guest's localStorage cart into their
               account the moment they sign in. */}
-          <GuestCartMerge />
+          {viewer.viewingAs ? null : <GuestCartMerge />}
           <Toaster />
         </CartSummaryProvider>
       </GuestCartProvider>

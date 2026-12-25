@@ -1,3 +1,37 @@
+# View as buyer opens the real shop
+
+## Status
+
+**Built 2026-12-25, merged to `main`.** Asked for by kim: View as buyer opens
+the shop in a new tab, with "You are viewing as <buyer>" on the top bar. It
+replaces the portal price-list page `/admin/buyers/[id]/view-as` (deleted).
+
+- `GET /api/buyers/[id]/view-as` (super admin) mints a one-minute signed ticket
+  and redirects to the shop host's `/api/shop/view-as`, which swaps it for an
+  HttpOnly, host-only cookie that lasts an hour. No session is shared and the
+  buyer's login is not touched (`src/lib/view-as-token.ts`).
+- `readViewAs` re-reads the admin's row each request: demoted, disabled or
+  signed out everywhere ends the view.
+- **Read only by the guard, not the UI:** `requireClient` throws while viewing,
+  so every shop write refuses. Shop *reads* call `requireShopBuyer`. A new shop
+  action that writes must use `requireClient`.
+- `ViewAsBar` replaces the utility bar, phone too, with Stop viewing. One cookie
+  serves every shop tab, so the bar refreshes when a tab is shown again.
+
+## Verified
+
+Local Postgres, two hostnames, Chromium at 1440 and 390: new tab, bar, prices,
+buyer's orders, add to cart and reorder refused with no row written, second
+buyer updates the first tab, Stop viewing. Forged ticket and cookie, a signed
+out visitor and a client all refused. A real client sees the normal bar.
+Screenshots `view-as-shop/*.png`.
+
+## Not verified
+
+Production screens: the sandbox cannot reach the live site.
+
+---
+
 # A generated PO number when the buyer can't type one
 
 ## Status

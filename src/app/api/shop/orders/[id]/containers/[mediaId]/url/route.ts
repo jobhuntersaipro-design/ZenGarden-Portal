@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { UnauthorizedError, requireClient } from "@/lib/auth-guards";
+import { UnauthorizedError, requireShopBuyer } from "@/lib/auth-guards";
 import { unauthorizedStatus } from "@/lib/permissions/require";
 import { findBuyerContainerMedia } from "@/lib/queries/buyer-containers";
 import { presignGet } from "@/lib/r2";
@@ -17,7 +17,7 @@ export async function GET(
 ) {
   let buyerId: string;
   try {
-    ({ buyerId } = await requireClient());
+    ({ buyerId } = await requireShopBuyer());
   } catch (cause) {
     if (cause instanceof UnauthorizedError) {
       return NextResponse.json({ error: cause.message }, { status: unauthorizedStatus(cause) });

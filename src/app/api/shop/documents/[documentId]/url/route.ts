@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { UnauthorizedError, requireClient } from "@/lib/auth-guards";
+import { UnauthorizedError, requireShopBuyer } from "@/lib/auth-guards";
 import { findClientDocument } from "@/lib/queries/documents";
 import { isPendingKey, presignGet } from "@/lib/r2";
 
@@ -15,7 +15,7 @@ export type ShopDocumentUrlResponse = { url: string; mimeType: string };
  *
  * Two things scope this one:
  *
- * - `requireClient()`, so an ops session cannot reach it and a guest gets 401.
+ * - `requireShopBuyer()`, so an ops session cannot reach it and a guest gets 401.
  * - `findClientDocument`, which matches only a document hanging off one of
  *   **this buyer's own** web orders. A scan the ops team uploaded has no
  *   `webOrder` at all, so no guessed id can reach one through here.
@@ -30,7 +30,7 @@ export async function GET(
 ) {
   let buyerId: string;
   try {
-    ({ buyerId } = await requireClient());
+    ({ buyerId } = await requireShopBuyer());
   } catch (cause) {
     if (cause instanceof UnauthorizedError) {
       return NextResponse.json({ error: cause.message }, { status: 401 });

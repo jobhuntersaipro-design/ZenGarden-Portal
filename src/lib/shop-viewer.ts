@@ -2,6 +2,7 @@ import { cache } from "react";
 import { Role } from "@/generated/prisma/enums";
 import { getSessionUser } from "@/lib/auth-guards";
 import { prisma } from "@/lib/prisma";
+import { readViewAs } from "@/lib/view-as";
 import { shopAudience, type ShopAudience } from "@/lib/shop-market";
 
 export type ShopViewer =
@@ -21,6 +22,8 @@ export type ShopViewer =
        * `src/lib/shop-market.ts`.
        */
       market: string | null;
+      /** A super admin looking at this buyer's shop, read only (2026-12-25). */
+      viewingAs?: true;
     };
 
 export const GUEST: ShopViewer = { kind: "guest" };
@@ -41,6 +44,21 @@ export const GUEST: ShopViewer = { kind: "guest" };
  * calls straight through, so the unit tests see it unchanged.
  */
 export const loadShopViewer = cache(async (): Promise<ShopViewer | "staff"> => {
+  // Before the session: whoever this browser is signed in as on the shop, the
+  // bar at the top says it is viewing this buyer.
+  const viewing = await readViewAs();
+  if (viewing) {
+    return {
+      kind: "client",
+      // Names no user row, so it can match nobody's cart.
+      id: `view-as:${viewing.buyerId}`,
+      name: viewing.buyerName,
+      email: "",
+      image: null,
+      ...viewing,
+      viewingAs: true,
+    };
+  }
   const session = await getSessionUser();
   if (!session) return GUEST;
   if (session.role !== Role.CLIENT) return "staff";

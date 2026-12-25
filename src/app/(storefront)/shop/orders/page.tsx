@@ -4,7 +4,7 @@ import {
   type BuyerOrderRow,
 } from "@/components/shop/orders/BuyerOrdersTable";
 import { BuyerOrdersToolbar } from "@/components/shop/orders/BuyerOrdersToolbar";
-import { requireClient } from "@/lib/auth-guards";
+import { requireShopBuyer } from "@/lib/auth-guards";
 import { parseBuyerOrderFilter } from "@/lib/buyer-order-filter";
 import { buyerOrderStatus } from "@/lib/buyer-order-status";
 import { formatDate } from "@/lib/dates";
@@ -26,7 +26,7 @@ async function OrdersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { buyerId } = await requireClient();
+  const { buyerId } = await requireShopBuyer();
   const query = await searchParams;
   const raw = query.page;
   const page = Math.max(1, Number(Array.isArray(raw) ? raw[0] : raw) || 1);

@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.fn();
 const userFindUnique = vi.fn();
 
+const readViewAs = vi.fn();
+
 vi.mock("@/lib/auth", () => ({ auth }));
+vi.mock("@/lib/view-as", () => ({ readViewAs }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: userFindUnique } },
 }));
@@ -13,6 +16,7 @@ const {
   isStaff,
   requireAccount,
   requireClient,
+  requireShopBuyer,
   requireSuperAdmin,
   requireUser,
 } = await import("@/lib/auth-guards");
@@ -99,6 +103,21 @@ describe("requireClient", () => {
     auth.mockResolvedValue(session("CLIENT", "buyer-1"));
     userFindUnique.mockResolvedValue(null);
     await expect(requireClient()).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+});
+
+describe("viewing as a buyer", () => {
+  beforeEach(() => readViewAs.mockResolvedValue({ buyerId: "seen", buyerName: "Seen", market: null }));
+
+  it("refuses every write, even over a real client session", async () => {
+    auth.mockResolvedValue(session("CLIENT", "buyer-1"));
+    await expect(requireClient()).rejects.toThrow(/only viewing/);
+  });
+
+  it("reads the viewed buyer, and opens nothing on the portal", async () => {
+    auth.mockResolvedValue(null);
+    expect(await requireShopBuyer()).toMatchObject({ buyerId: "seen" });
+    await expect(requireUser()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 });
 

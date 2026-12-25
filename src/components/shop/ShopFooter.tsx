@@ -19,7 +19,14 @@ const FOOTER_LINK =
  * My orders, Change password, Sign out — rather than the Sign in and "Request
  * an account" links it carried while the shop was public (2026-09-24).
  */
-export function ShopFooter({ categories }: { categories: string[] }) {
+export function ShopFooter({
+  categories,
+  viewingAs = false,
+}: {
+  categories: string[];
+  /** A super admin viewing as a buyer has no account here to change or leave. */
+  viewingAs?: boolean;
+}) {
   const shopCategories = categories.slice(0, 3);
 
   return (
@@ -51,10 +58,14 @@ export function ShopFooter({ categories }: { categories: string[] }) {
           </Link>
           {/* A literal, as in the header menu: `/account/password` is shared
               between the two hosts and never rewritten under /shop. */}
-          <Link href="/account/password" className={FOOTER_LINK}>
-            Change password
-          </Link>
-          <FooterSignOut className={FOOTER_LINK} />
+          {viewingAs ? null : (
+            <>
+              <Link href="/account/password" className={FOOTER_LINK}>
+                Change password
+              </Link>
+              <FooterSignOut className={FOOTER_LINK} />
+            </>
+          )}
         </div>
       </div>
 

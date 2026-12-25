@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getSessionUser = vi.fn();
 const userFindUnique = vi.fn();
 
+const readViewAs = vi.fn();
+
 vi.mock("@/lib/auth-guards", () => ({ getSessionUser }));
+vi.mock("@/lib/view-as", () => ({ readViewAs }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: userFindUnique } },
 }));
@@ -21,6 +24,14 @@ describe("loadShopViewer", () => {
     const viewer = await loadShopViewer();
     expect(viewer).toEqual(GUEST);
     expect(userFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("is the viewed buyer, never an account, for a super admin viewing as one", async () => {
+    readViewAs.mockResolvedValue({ buyerId: "b2", buyerName: "Beta", market: "Mydin" });
+    getSessionUser.mockResolvedValue({ id: "u1", role: "CLIENT" });
+    const viewer = await loadShopViewer();
+    expect(viewer).toMatchObject({ viewingAs: true, buyerId: "b2", market: "Mydin" });
+    expect(viewer).not.toMatchObject({ id: "u1" });
   });
 
   it("returns \"staff\" for a signed-in ops user", async () => {

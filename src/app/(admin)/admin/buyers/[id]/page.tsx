@@ -147,11 +147,12 @@ async function AdminBuyerPage({
                 {buyer.name}
               </h1>
               <Button asChild variant="secondary">
-                <Link href={`/admin/buyers/${buyer.id}/view-as`}>
-                  <LinkSpinner />
+                {/* A plain anchor: the route crosses to the shop's host. */}
+                <a href={`/api/buyers/${buyer.id}/view-as`} target="_blank" rel="noopener">
                   <Eye aria-hidden className="size-4" />
                   View as buyer
-                </Link>
+                  <span className="sr-only">(opens the shop in a new tab)</span>
+                </a>
               </Button>
             </div>
             <p className="mt-xxs text-[length:var(--text-body-sm)] text-ink-secondary">

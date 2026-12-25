@@ -8,7 +8,7 @@ import { BuyerOrderDocuments } from "@/components/shop/orders/BuyerOrderDocument
 import { ReorderButton } from "@/components/shop/orders/ReorderButton";
 import { BUYER_STAGES } from "@/lib/po-stages";
 import { StageStepper } from "@/components/purchase-orders/StageStepper";
-import { requireClient } from "@/lib/auth-guards";
+import { requireShopBuyer } from "@/lib/auth-guards";
 import { buyerOrderStatus } from "@/lib/buyer-order-status";
 import { formatDate } from "@/lib/dates";
 import { formatMYR } from "@/lib/money";
@@ -38,7 +38,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const { buyerId } = await requireClient();
+  const { buyerId } = await requireShopBuyer();
   const order = await loadBuyerOrder(buyerId, id);
   return {
     title: `${order ? orderLabel({ orderId: order.orderId, poNumber: order.buyerReference }) : "Order"} · Zen Garden`,
@@ -51,7 +51,7 @@ async function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { buyerId } = await requireClient();
+  const { buyerId } = await requireShopBuyer();
 
   const order = await loadBuyerOrder(buyerId, id);
   // Scoped to the caller's buyer, so another buyer's id is simply not found.
