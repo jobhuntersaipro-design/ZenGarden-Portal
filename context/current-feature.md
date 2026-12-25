@@ -15,7 +15,8 @@ replaces the portal price-list page `/admin/buyers/[id]/view-as` (deleted).
 - **Read only by the guard, not the UI:** `requireClient` throws while viewing,
   so every shop write refuses. Shop *reads* call `requireShopBuyer`. A new shop
   action that writes must use `requireClient`.
-- `ViewAsBar` replaces the utility bar, phone too, with Stop viewing. One cookie
+- `ViewAsBar` replaces the utility bar, phone too, with Stop viewing. Yellow
+  (`surface-viewing`) and sticky with the header since kim asked the same day. One cookie
   serves every shop tab, so the bar refreshes when a tab is shown again.
 
 ## Verified

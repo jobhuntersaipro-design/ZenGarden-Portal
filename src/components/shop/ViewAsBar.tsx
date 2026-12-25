@@ -22,7 +22,7 @@ export function ViewAsBar({ buyerName }: { buyerName: string }) {
   }, [router]);
 
   return (
-    <div role="status" className="bg-ink text-canvas">
+    <div role="status" className="bg-surface-viewing text-ink">
       <div className="mx-auto flex max-w-page items-center justify-between gap-md px-md text-[length:var(--text-body-sm)] sm:px-lg">
         <p className="flex min-w-0 items-center gap-xs py-xs">
           <Eye className="size-4 shrink-0" aria-hidden />
@@ -33,7 +33,7 @@ export function ViewAsBar({ buyerName }: { buyerName: string }) {
         {/* A plain anchor: the route clears a cookie and leaves this host. */}
         <a
           href="/api/shop/view-as/stop"
-          className="inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-canvas"
+          className="inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Stop viewing
         </a>

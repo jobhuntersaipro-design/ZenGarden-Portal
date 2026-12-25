@@ -87,6 +87,9 @@
   --color-surface-danger: #fde7e6;
   --color-surface-success: #e1f1e7;
   --color-surface-warning: #fff3e9;
+  /* The "You are viewing as" bar alone: yellow at kim's request (2026-12-25),
+     so it cannot be mistaken for the shop's own chrome. Ink on it. */
+  --color-surface-viewing: #ffd83d;
   --color-surface-info: #e0f2ff;
 
   /* Ink ramp */

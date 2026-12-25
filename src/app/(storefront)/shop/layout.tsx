@@ -83,8 +83,13 @@ export default async function StorefrontLayout({
               the search field, the cart pill and the category strip before
               ever reaching the page they asked for. */}
           <SkipLink />
-          {viewer.viewingAs ? <ViewAsBar buyerName={viewer.buyerName} /> : <ShopUtilityBar />}
-          <ShopHeader categories={categories} summary={summary} />
+          {/* While viewing as a buyer the bar and the header stick as one
+              block, so neither needs the other's height. `contents` leaves
+              the header sticking on its own the rest of the time. */}
+          <div className={viewer.viewingAs ? "sticky top-0 z-30" : "contents"}>
+            {viewer.viewingAs ? <ViewAsBar buyerName={viewer.buyerName} /> : <ShopUtilityBar />}
+            <ShopHeader categories={categories} summary={summary} />
+          </div>
           <NavProgressProvider>
             <PullToRefresh />
             {/* pb-section, not pb-xxl: MobileCartBar is taller than the old
