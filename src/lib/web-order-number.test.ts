@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { webOrderReference } from "@/lib/web-order-number";
+import { autoPoNumber, isAutoPoNumber, webOrderReference } from "@/lib/web-order-number";
 
 describe("webOrderReference", () => {
   it("pads the sequence to five digits", () => {
@@ -35,5 +35,15 @@ describe("webOrderReference", () => {
     const at = new Date("2026-01-05T03:00:00Z");
     expect(webOrderReference(42, at)).toBe(webOrderReference(42, at));
     expect(webOrderReference(42, at)).toBe("W-2601-00042");
+  });
+});
+
+describe("autoPoNumber", () => {
+  it("carries the Order ID's digits, and is told apart from a typed one", () => {
+    expect(autoPoNumber("W-2612-00044")).toBe("PO-2612-00044");
+    expect(isAutoPoNumber("PO-2612-00044", "W-2612-00044")).toBe(true);
+    expect(isAutoPoNumber("PO-77", "W-2612-00044")).toBe(false);
+    expect(isAutoPoNumber(null, "W-2612-00044")).toBe(false);
+    expect(isAutoPoNumber("PO-1", null)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { TablePagination } from "@/components/portal/TablePagination";
 import { useTableSort } from "@/hooks/useTableSort";
 import { formatMYR } from "@/lib/money";
 import { shopHref } from "@/lib/shop-routes";
+import { isAutoPoNumber } from "@/lib/web-order-number";
 import type { SortDirection } from "@/lib/queries/pagination";
 
 /**
@@ -64,7 +65,14 @@ export function BuyerOrdersTable({
       header: "Your PO number",
       cell: (row) =>
         row.buyerReference ? (
-          <span className="truncate font-mono" title={`Your PO number ${row.buyerReference}`}>
+          <span
+            className="truncate font-mono"
+            title={
+              isAutoPoNumber(row.buyerReference, row.orderId)
+                ? `PO number ${row.buyerReference} (generated automatically)`
+                : `Your PO number ${row.buyerReference}`
+            }
+          >
             {row.buyerReference}
           </span>
         ) : row.orderId ? (

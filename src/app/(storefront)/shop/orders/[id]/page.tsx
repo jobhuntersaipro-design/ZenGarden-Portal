@@ -12,6 +12,7 @@ import { requireClient } from "@/lib/auth-guards";
 import { buyerOrderStatus } from "@/lib/buyer-order-status";
 import { formatDate } from "@/lib/dates";
 import { formatMYR } from "@/lib/money";
+import { isAutoPoNumber } from "@/lib/web-order-number";
 import {
   buildPoDocumentFromOrder,
   documentAgreesWithOrder,
@@ -106,7 +107,9 @@ async function OrderDetailPage({
                 ? `Expected delivery ${formatDate(order.deliveryDate)}`
                 : null,
               order.orderId && order.buyerReference
-                ? `Your PO number ${order.buyerReference}`
+                ? isAutoPoNumber(order.buyerReference, order.orderId)
+                  ? `PO number ${order.buyerReference} (generated automatically)`
+                  : `Your PO number ${order.buyerReference}`
                 : null,
             ]
               .filter(Boolean)

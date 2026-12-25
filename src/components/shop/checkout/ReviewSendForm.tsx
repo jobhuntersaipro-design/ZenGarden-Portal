@@ -21,6 +21,7 @@ import { PurchaseOrderPreview } from "@/components/shop/checkout/PurchaseOrderPr
 import { saveCheckoutDraft, submitWebOrder } from "@/actions/cart";
 import { PO_NUMBER_REQUIRED } from "@/lib/validation/cart";
 import { formatMYR } from "@/lib/money";
+import { autoPoNumber } from "@/lib/web-order-number";
 import {
   buildPoDocument,
   documentAgreesWithOrder,
@@ -86,8 +87,8 @@ export function ReviewSendForm({
   cart: Cart;
   buyer: ReviewBuyer | null;
   /**
-   * False for a buyer whose super admin switched it off (2026-12-24): no
-   * field, nothing required, and the order carries no PO number.
+   * False for a buyer whose super admin switched it off (2026-12-24): nothing
+   * to type, and the order carries a generated number (2026-12-25).
    */
   askPoNumber: boolean;
   /** The signed-in contact, printed as "Ordered by" (S-02). */
@@ -125,6 +126,14 @@ export function ReviewSendForm({
 
   const missingPoNumber = !askPoNumber || buyerReference.trim() ? null : PO_NUMBER_REQUIRED;
 
+  // What the order will be filed under: typed, or generated from the Order ID
+  // by the same rule `submitWebOrder` writes.
+  const poNumber = askPoNumber
+    ? buyerReference.trim()
+    : cart.reference
+      ? autoPoNumber(cart.reference)
+      : "";
+
   const cartonCount = cart.lines.reduce((sum, line) => sum + line.cartons, 0);
 
   // Rebuilt on every keystroke, which is the point: the document above is the
@@ -135,7 +144,7 @@ export function ReviewSendForm({
     subtotal: cart.subtotal,
     buyer,
     placedBy,
-    poNumber: askPoNumber ? buyerReference || null : null,
+    poNumber: poNumber || null,
     orderId: cart.reference,
     notes: notes || null,
     paymentTerms: buyer?.paymentTerms ?? null,
@@ -217,10 +226,10 @@ export function ReviewSendForm({
           leaving half the row empty. `min-w-0` on each item because a grid
           item defaults to `min-width: auto` and will not shrink below its
           content (the same trap Phase 25 hit on /admin/buyers/[id]). */}
-      <div className={buyer && askPoNumber ? "grid gap-lg md:grid-cols-2 md:items-start" : ""}>
-        {askPoNumber ? (
-          <div className="min-w-0">
-            <Card title="Order details">
+      <div className={buyer ? "grid gap-lg md:grid-cols-2 md:items-start" : ""}>
+        <div className="min-w-0">
+          <Card title="Order details">
+            {askPoNumber ? (
               <Field
                 id={PO_FIELD_ID}
                 label="Your own PO number"
@@ -244,9 +253,22 @@ export function ReviewSendForm({
                   }
                 />
               </Field>
-            </Card>
-          </div>
-        ) : null}
+            ) : (
+              <div>
+                <p className="text-[length:var(--text-caption)] font-semibold text-ink">
+                  PO number
+                </p>
+                <p className="mt-xxs font-mono text-[length:var(--text-body-md)] text-ink">
+                  {poNumber || "—"}
+                </p>
+                <p className="mt-xxs text-[length:var(--text-caption)] text-ink-tertiary">
+                  This PO number is generated automatically. It is printed on
+                  your purchase order.
+                </p>
+              </div>
+            )}
+          </Card>
+        </div>
 
         {buyer ? (
           <div className="min-w-0">
@@ -407,9 +429,11 @@ export function ReviewSendForm({
           {/* The three facts worth re-reading: what it is filed under, how
               much of it there is, and the figure the prices are fixed at. */}
           <dl className="flex flex-col gap-xs">
-            {askPoNumber ? (
-              <SummaryRow label="Your PO number" value={buyerReference.trim()} mono />
-            ) : null}
+            <SummaryRow
+              label={askPoNumber ? "Your PO number" : "PO number"}
+              value={poNumber}
+              mono
+            />
             <SummaryRow
               label="Order"
               value={`${cart.lines.length} product${cart.lines.length === 1 ? "" : "s"} · ${cartonCount} carton${cartonCount === 1 ? "" : "s"}`}

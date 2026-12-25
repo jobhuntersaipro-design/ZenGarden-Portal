@@ -1,3 +1,32 @@
+# A generated PO number when the buyer can't type one
+
+## Status
+
+**Built 2026-12-25, merged to `main`.** Asked for by kim; replaces the
+2026-12-24 rule that switching "Buyer enters their own PO number" off left the
+order with no PO number.
+
+- `autoPoNumber(reference)`: `W-2612-00044` gives `PO-2612-00044`. As unique as
+  the Order ID, so no counter and no migration. `submitWebOrder` writes it to
+  `buyerReference` when the switch is off, so the PDF, emails, lists and
+  confirm read it like any other PO number.
+- No flag is stored: `isAutoPoNumber` compares the two numbers. Checkout, the
+  sent page, the buyer's order page and "What the buyer sent" say it was
+  generated automatically.
+- Orders already sent without a PO number keep none.
+
+## Verified
+
+Local Postgres, Chromium at 1440 and 390: a switched-off buyer sent an order
+that was saved as PO-2612-00002; a switched-on buyer is still asked. No overflow.
+Screenshots `auto-po-number/*.png`.
+
+## Not verified
+
+Production screens, and the emails as delivered: the sandbox reaches neither.
+
+---
+
 # Buyer prices: pages, search, filter, and a confirm
 
 ## Status

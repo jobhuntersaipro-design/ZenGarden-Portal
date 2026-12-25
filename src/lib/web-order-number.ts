@@ -19,3 +19,20 @@ export function webOrderReference(seq: number, at: Date = new Date()): string {
   const kl = new TZDate(at, TIME_ZONE);
   return `W-${format(kl, "yyMM")}-${String(seq).padStart(5, "0")}`;
 }
+
+/**
+ * `PO-2609-00007`: the PO number an order carries when the buyer's own PO
+ * number is switched off (2026-12-25). The Order ID's digits, so it is as
+ * unique as the Order ID and the two are easy to pair up.
+ */
+export function autoPoNumber(reference: string): string {
+  return reference.replace(/^W-/, "PO-");
+}
+
+/** Whether an order's PO number is the generated one, not the buyer's own. */
+export function isAutoPoNumber(
+  poNumber: string | null | undefined,
+  reference: string | null | undefined,
+): boolean {
+  return Boolean(poNumber && reference) && poNumber === autoPoNumber(reference!);
+}

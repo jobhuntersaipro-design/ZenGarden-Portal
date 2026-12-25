@@ -72,7 +72,8 @@ export const submitOrderSchema = z.object({
 
 /**
  * For a buyer whose PO number switch is off (2026-12-24): the field is not
- * shown, and whatever arrives is dropped — the order carries no PO number.
+ * shown, and whatever arrives is dropped — `submitWebOrder` generates the
+ * number instead (`autoPoNumber`, 2026-12-25).
  */
 export const submitOrderNoPoSchema = submitOrderSchema.extend({
   buyerReference: z.string().optional().transform(() => null),

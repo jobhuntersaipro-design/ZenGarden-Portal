@@ -36,7 +36,7 @@ export function BuyerShopSettings({
         toast.error(result.error);
         return;
       }
-      toast.success(next ? "Checkout asks for their PO number" : "Checkout no longer asks for a PO number");
+      toast.success(next ? "Checkout asks for their PO number" : "PO numbers are now generated automatically");
     });
   };
 
@@ -58,7 +58,7 @@ export function BuyerShopSettings({
           <span className="block text-caption text-ink-tertiary">
             {poOn
               ? "Checkout asks for it, and the order can't be sent without it."
-              : "Checkout doesn't ask. Their orders have no PO number and go by the Order ID."}
+              : "Checkout doesn't ask. Each order gets a PO number generated automatically, like PO-2612-00044."}
           </span>
         </span>
       </label>

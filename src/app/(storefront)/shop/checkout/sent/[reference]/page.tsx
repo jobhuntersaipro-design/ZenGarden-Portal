@@ -8,6 +8,7 @@ import { formatMYR } from "@/lib/money";
 import { loadSentOrder } from "@/lib/queries/shop-checkout";
 import { shopHref } from "@/lib/shop-routes";
 import { loadShopViewer } from "@/lib/shop-viewer";
+import { isAutoPoNumber } from "@/lib/web-order-number";
 import { withLoadingFloor } from "@/lib/loading-floor";
 
 export const metadata: Metadata = { title: "Order sent · Zen Garden" };
@@ -35,6 +36,7 @@ async function OrderSentPage({
 
   const order = await loadSentOrder(viewer.buyerId, decodeURIComponent(reference));
   if (!order) notFound();
+  const autoPo = isAutoPoNumber(order.buyerReference, order.reference);
 
   return (
     <div className="mx-auto max-w-panel-lg pt-xl pb-section">
@@ -53,7 +55,12 @@ async function OrderSentPage({
         </p>
 
         <dl className="mt-lg grid grid-cols-1 gap-md border-y border-hairline py-md sm:grid-cols-3">
-          <Cell label="Your PO number" value={order.buyerReference ?? "—"} mono />
+          <Cell
+            label={autoPo ? "PO number" : "Your PO number"}
+            value={order.buyerReference ?? "—"}
+            note={autoPo ? "Generated automatically" : undefined}
+            mono
+          />
           <Cell label="Order ID" value={order.reference} mono />
           <Cell label="Total" value={formatMYR(order.total)} />
         </dl>
@@ -107,10 +114,12 @@ async function OrderSentPage({
 function Cell({
   label,
   value,
+  note,
   mono = false,
 }: {
   label: string;
   value: string;
+  note?: string;
   mono?: boolean;
 }) {
   return (
@@ -121,6 +130,9 @@ function Cell({
       >
         {value}
       </dd>
+      {note ? (
+        <dd className="mt-xxs text-[length:var(--text-caption)] text-ink-tertiary">{note}</dd>
+      ) : null}
     </div>
   );
 }

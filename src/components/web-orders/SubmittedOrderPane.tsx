@@ -4,6 +4,7 @@ import type { ProductCerts } from "@/lib/certification";
 import { quantityCaption } from "@/lib/cartons";
 import { formatDateTime } from "@/lib/dates";
 import { formatMYR } from "@/lib/money";
+import { isAutoPoNumber } from "@/lib/web-order-number";
 import type { OpsWebOrder } from "@/lib/queries/web-orders";
 
 /**
@@ -38,7 +39,12 @@ export function SubmittedOrderPane({
       <dl className="mt-md grid gap-sm @md:grid-cols-2">
         {[
           ["Buyer", order.buyerName],
-          ["PO number", order.buyerReference],
+          [
+            "PO number",
+            isAutoPoNumber(order.buyerReference, order.reference)
+              ? `${order.buyerReference} (generated automatically)`
+              : order.buyerReference,
+          ],
           ["Payment terms", order.buyerPaymentTerms],
           [
             "Placed",

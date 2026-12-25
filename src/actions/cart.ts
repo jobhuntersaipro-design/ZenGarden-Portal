@@ -16,6 +16,7 @@ import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { buyerPriceMap, effectivePrice } from "@/lib/buyer-prices";
 import { shopPath } from "@/lib/shop-routes";
+import { autoPoNumber } from "@/lib/web-order-number";
 import { loadCart, type Cart } from "@/lib/queries/cart";
 import {
   attachWebOrderDocument,
@@ -421,8 +422,9 @@ export async function submitWebOrder(
           status: WebOrderStatus.SUBMITTED,
           submittedAt: new Date(),
           subtotal,
-          // Already trimmed and non-empty by the schema.
-          buyerReference: parsed.data.buyerReference,
+          // Already trimmed and non-empty by the schema; null only when the
+          // buyer's switch is off, and then the number is generated.
+          buyerReference: parsed.data.buyerReference ?? autoPoNumber(cart.reference),
           notes: parsed.data.notes?.trim() || null,
         },
       });

@@ -320,7 +320,7 @@ describe("submitWebOrder", () => {
     expect(written.amount.toFixed(2)).toBe("1800.00"); // 12 x 150.00
   });
 
-  it("sends no PO number for a buyer whose switch is off", async () => {
+  it("generates the PO number for a buyer whose switch is off", async () => {
     requireClient.mockResolvedValue({
       id: "c1",
       buyerId: "b1",
@@ -331,7 +331,7 @@ describe("submitWebOrder", () => {
     webOrderFindFirst.mockResolvedValue(cartWith([line()]));
     const result = await submitWebOrder({ buyerReference: "" });
     expect(result.success).toBe(true);
-    expect(webOrderUpdate.mock.calls.at(-1)![0].data.buyerReference).toBeNull();
+    expect(webOrderUpdate.mock.calls.at(-1)![0].data.buyerReference).toBe("PO-2609-00001");
   });
 
   it("totals the order from those same figures", async () => {
