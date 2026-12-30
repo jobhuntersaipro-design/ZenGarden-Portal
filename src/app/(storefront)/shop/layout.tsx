@@ -13,7 +13,6 @@ import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ShopUtilityBar } from "@/components/shop/ShopUtilityBar";
 import { ViewAsBar } from "@/components/shop/ViewAsBar";
 import { ShopViewerProvider } from "@/components/shop/ShopViewer";
-import { env } from "@/lib/env";
 import { cartSummary } from "@/lib/queries/cart";
 import { listShopCategories } from "@/lib/queries/shop-catalogue";
 import { shopAudience } from "@/lib/shop-market";
@@ -49,11 +48,13 @@ export default async function StorefrontLayout({
   children: ReactNode;
 }) {
   const viewer = await loadShopViewer();
-  // Staff go to the portal, not to an empty shop. Done here rather than in the
-  // proxy because a cross-host redirect issued from the proxy comes back with
-  // its origin stripped — both hosts are one deployment — and the browser then
-  // loops against the same host (measured 2026-09-09).
-  if (viewer === "staff") redirect(env.APP_URL);
+  // Staff go to the portal, not to an empty shop — signed out here first, by
+  // the route, or a client session on the portal sends them straight back
+  // (2026-12-30). Done here rather than in the proxy because a cross-host
+  // redirect issued from the proxy comes back with its origin stripped — both
+  // hosts are one deployment — and the browser then loops against the same
+  // host (measured 2026-09-09).
+  if (viewer === "staff") redirect("/api/session/wrong-host");
   // Belt and braces with the proxy, which already redirects an
   // unauthenticated request to sign-in. Reached only if a guest ever gets
   // past it — and then they get the sign-in page rather than a catalogue.

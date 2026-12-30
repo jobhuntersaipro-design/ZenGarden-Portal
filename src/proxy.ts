@@ -61,6 +61,8 @@ export default auth((request) => {
   const session = request.auth;
 
   if (pathname.startsWith("/api/auth")) return NextResponse.next();
+  // Sends a wrong-host account across, signed in or not — see its route.
+  if (pathname === "/api/session/wrong-host") return NextResponse.next();
 
   const host = request.headers.get("host")?.split(":")[0].toLowerCase() ?? "";
   const onShopHost = Boolean(SHOP_HOST) && host === SHOP_HOST;

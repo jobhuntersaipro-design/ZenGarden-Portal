@@ -427,3 +427,19 @@ and the 2026-10-01 overflow scan measured no overflow, because a scrambled
 table is no wider than a tidy one. A `data-grid` opt-out in the import patch
 gave both tables their columns back.
 
+---
+
+## 17. A redirect to another host must not be answerable with a redirect back
+
+**Rule.** When two places each send the "wrong" visitor to the other, and each
+decides from its own state, there is a state where both say "not here". Before
+shipping a cross redirect, ask what the other side does with this visitor, from
+*its* state, not this one. Remove the cause on this side before sending them
+(sign the wrong account out here), so the other side cannot send them back.
+
+**The case (2026-12-30, customer video).** Sessions are host-only. Staff on the
+shop host plus a client on the portal host in one browser: the shop sent them
+to the portal, the portal sent them to the shop, forever, on a blank tab. Every
+test and the 2026-09-09 browser check passed, because each journey used one
+account.
+

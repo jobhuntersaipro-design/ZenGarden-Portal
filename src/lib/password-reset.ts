@@ -1,8 +1,19 @@
 import { createHash } from "node:crypto";
+import { Role } from "@/generated/prisma/enums";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 
 /** A reset link lives 30 minutes and works once (docs/specs/02-auth.md §4). */
 export const RESET_TOKEN_TTL_MS = 30 * 60_000;
+
+/**
+ * Where a reset link lands. A client signs in on the shop host, and the reset
+ * page is served at the same path on both hosts — so the host decides which
+ * sign-in they reach afterwards, not the page. Staff get the portal. A client
+ * sent to the portal used to come away with a portal session (2026-12-30).
+ */
+export const resetLinkBase = (role: Role): string =>
+  role === Role.CLIENT ? (env.SHOP_URL ?? env.APP_URL) : env.APP_URL;
 
 /**
  * Only the hash is stored, so a database read never yields a usable link.

@@ -7,10 +7,9 @@ import { PasswordReset, passwordResetSubject } from "@/emails/PasswordReset";
 import { UnauthorizedError, requireAccount } from "@/lib/auth-guards";
 import { signIn } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
-import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { checkPasswordResetAllowed } from "@/lib/rate-limit";
-import { RESET_TOKEN_TTL_MS, hashToken } from "@/lib/password-reset";
+import { RESET_TOKEN_TTL_MS, hashToken, resetLinkBase } from "@/lib/password-reset";
 import {
   changePasswordSchema,
   emailSchema,
@@ -40,7 +39,7 @@ export async function requestPasswordReset(
   try {
     const user = await prisma.user.findUnique({
       where: { email: parsed.data },
-      select: { id: true, name: true, email: true, passwordHash: true, disabledAt: true },
+      select: { id: true, name: true, email: true, role: true, passwordHash: true, disabledAt: true },
     });
 
     if (user && user.passwordHash && !user.disabledAt) {
@@ -57,14 +56,14 @@ export async function requestPasswordReset(
         // here made the "this address has a password" branch hundreds of
         // milliseconds slower than the "nothing to do" branch, which handed
         // back by timing exactly what the identical copy is there to withhold.
-        const { email: to, name } = user;
+        const { email: to, name, role } = user;
         after(() =>
           sendEmail({
             to,
             subject: passwordResetSubject(),
             react: PasswordReset({
               name,
-              resetUrl: `${env.APP_URL}/reset-password/${token}`,
+              resetUrl: `${resetLinkBase(role)}/reset-password/${token}`,
             }),
           }),
         );

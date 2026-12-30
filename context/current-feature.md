@@ -1,3 +1,42 @@
+# Blank page bouncing between shop and portal
+
+## Status
+
+**Fixed 2026-12-30, merged to `main`.** Customer video: one tab blank, the
+address flipping between the shop and the portal. Cause: one browser signed in
+as **staff on the shop host** and **a client on the portal host**. Sessions are
+host-only, the shop layout sent staff to the portal and the portal layout sent
+clients to the shop, and neither signed the wrong account out, so they sent each
+other back for good (200s with client-side redirects, so the tab titles flip).
+View as buyer was not involved.
+
+- Both layouts now redirect to `GET /api/session/wrong-host`, which signs out an
+  account that does not belong on **this** host, then goes to the other host.
+  It signs out only a wrong-host account, so a link to it cannot end a session
+  where it belongs. It always goes across, signed in or not: a soft navigation
+  fetches it as RSC first (signs out, fails on the cross-origin hop) and the
+  browser's fallback arrives signed out. The proxy lets it through unsigned.
+- Forgot-password emails now use `resetLinkBase` (moved to
+  `src/lib/password-reset.ts`): a client's link goes to the shop host. It went
+  to the portal, which is one way a buyer got a portal session.
+
+## Verified
+
+Neon dev branch `dev-buyer-prices`, `localhost` + `shop.localhost`, Chromium.
+Before: crossed sessions → blank page, 38 hops in 15s, never settles. After,
+same crossed cookies (minted on one host, copied to the other): 6 hops, lands on
+the shop sign-in, both wrong sessions gone. At 1440 and 390: staff on portal →
+dashboard; client on shop → shop; client signing in on portal → sent to shop
+sign-in, signs in → shop; staff signing in on shop → portal sign-in.
+`wrong-host/route.test.ts` pins which sessions are signed out.
+
+## Not verified
+
+Production can only be checked with a crossed pair of accounts, which means a
+buyer account; not done (no test data on production).
+
+---
+
 # View as buyer opens the real shop
 
 ## Status

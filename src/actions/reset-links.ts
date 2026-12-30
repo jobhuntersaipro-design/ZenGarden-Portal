@@ -3,14 +3,12 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Role } from "@/generated/prisma/enums";
 import { PasswordReset, passwordResetSubject } from "@/emails/PasswordReset";
 import { audit } from "@/lib/audit";
 import { UnauthorizedError } from "@/lib/auth-guards";
 import { requirePermission } from "@/lib/permissions/require";
 import { sendEmail } from "@/lib/email";
-import { env } from "@/lib/env";
-import { RESET_TOKEN_TTL_MS, hashToken } from "@/lib/password-reset";
+import { RESET_TOKEN_TTL_MS, hashToken, resetLinkBase } from "@/lib/password-reset";
 import { prisma } from "@/lib/prisma";
 import { sendInvitation } from "@/lib/user-invite";
 
@@ -19,14 +17,6 @@ export type ActionResult<T = undefined> =
   | { success: false; error: string };
 
 const idSchema = z.string().min(1);
-
-/**
- * Where the link lands. A client signs in on the shop host, and the reset
- * page is served at the same path on both hosts — so the host decides which
- * sign-in they reach afterwards, not the page. Staff get the portal.
- */
-const resetLinkBase = (role: Role): string =>
-  role === Role.CLIENT ? (env.SHOP_URL ?? env.APP_URL) : env.APP_URL;
 
 /**
  * A super admin puts a one-time reset link in someone's inbox — a member's

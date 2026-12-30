@@ -37,7 +37,11 @@ export default async function PortalLayout({
   // unscoped by design, so they are sent to the shop rather than shown an
   // empty or — worse — a complete one. The proxy does this too; this is the
   // check that runs against a real session.
-  if (user.role === Role.CLIENT) redirect(env.SHOP_URL ?? "/signin");
+  // Signed out on this host first, by the route, so staff on the shop cannot
+  // send them straight back (2026-12-30).
+  if (user.role === Role.CLIENT) {
+    redirect(env.SHOP_URL ? "/api/session/wrong-host" : "/signin");
+  }
 
   // Name and picture come from the row, not the JWT. The token only re-reads
   // the database every REFRESH_INTERVAL_MS, so a change made on /settings
