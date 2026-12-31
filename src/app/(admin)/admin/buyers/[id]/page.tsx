@@ -59,6 +59,9 @@ async function loadBuyer(id: string) {
           contacts: { where: { role: Role.CLIENT } },
         },
       },
+      // Declined orders don't block a super admin's delete (`deleteBuyer`);
+      // the danger zone subtracts them from the count above.
+      webOrders: { where: { status: WebOrderStatus.DECLINED }, select: { id: true } },
       purchaseOrders: {
         orderBy: { poDate: "asc" },
         take: 1,
@@ -242,7 +245,8 @@ async function AdminBuyerPage({
           name={buyer.name}
           contacts={buyer._count.contacts}
           purchaseOrders={buyer._count.purchaseOrders}
-          webOrders={buyer._count.webOrders}
+          webOrders={buyer._count.webOrders - buyer.webOrders.length}
+          declinedOrders={buyer.webOrders.length}
         />
       </Rise>
     </>

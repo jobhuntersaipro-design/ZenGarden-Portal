@@ -9,6 +9,7 @@ const userCreate = vi.fn();
 const userFindMany = vi.fn();
 const userDeleteMany = vi.fn();
 const webOrderDeleteMany = vi.fn();
+const documentDeleteMany = vi.fn();
 const auditCreate = vi.fn();
 const labelFindFirst = vi.fn();
 const labelCreate = vi.fn();
@@ -88,6 +89,7 @@ beforeEach(() => {
       buyer: { create: buyerCreate, delete: buyerDelete },
       user: { create: userCreate, findMany: userFindMany, deleteMany: userDeleteMany },
       webOrder: { deleteMany: webOrderDeleteMany },
+      document: { deleteMany: documentDeleteMany },
       auditEvent: { create: auditCreate },
       catalogLabel: { findFirst: labelFindFirst, create: labelCreate },
     }),
@@ -337,6 +339,7 @@ describe("deleteBuyer", () => {
     name: "Kim's Mart",
     logoKey: null,
     documents: [],
+    webOrders: [],
     _count: { purchaseOrders: 0, webOrders: 0, contacts: 2 },
   };
 
@@ -417,10 +420,16 @@ describe("deleteBuyer", () => {
         name: true,
         logoKey: true,
         documents: { select: { r2Key: true } },
+        webOrders: {
+          where: { status: WebOrderStatus.DECLINED },
+          select: { reference: true, document: { select: { id: true, r2Key: true } } },
+        },
         _count: {
           select: {
             purchaseOrders: true,
-            webOrders: { where: { status: { not: WebOrderStatus.DRAFT } } },
+            webOrders: {
+              where: { status: { notIn: [WebOrderStatus.DRAFT, WebOrderStatus.DECLINED] } },
+            },
             contacts: true,
           },
         },
@@ -438,8 +447,12 @@ describe("deleteBuyer", () => {
     const result = await deleteBuyer("buyer-1", "Kim's Mart");
     expect(result.success).toBe(true);
     expect(webOrderDeleteMany).toHaveBeenCalledWith({
-      where: { buyerId: "buyer-1", status: WebOrderStatus.DRAFT },
+      where: {
+        buyerId: "buyer-1",
+        status: { in: [WebOrderStatus.DRAFT, WebOrderStatus.DECLINED] },
+      },
     });
+    expect(documentDeleteMany).not.toHaveBeenCalled();
     const draftOrderCall = webOrderDeleteMany.mock.invocationCallOrder[0];
     const contactDeleteCall = userDeleteMany.mock.invocationCallOrder[0];
     expect(draftOrderCall).toBeLessThan(contactDeleteCall);
@@ -485,5 +498,57 @@ describe("deleteBuyer", () => {
     // simply be blanked, and the name is what makes the entry readable.
     expect(data.buyerId).toBeNull();
     expect(data.detail).toEqual({ name: "Kim's Mart", contacts: 2 });
+  });
+
+  // kim, 2026-12-31: a test buyer holding only declined shop orders.
+  describe("with declined shop orders", () => {
+    const declined = {
+      ...clean,
+      webOrders: [
+        { reference: "W-2609-00026", document: { id: "doc-26", r2Key: "po/2026/09/doc-26.pdf" } },
+        { reference: "W-2609-00027", document: null },
+      ],
+    };
+
+    it("deletes them, their generated PO file and the buyer, for a super admin", async () => {
+      buyerFindUnique.mockResolvedValue(declined);
+      const result = await deleteBuyer("buyer-1", "Kim's Mart");
+      expect(result).toEqual({ success: true, data: undefined });
+      expect(documentDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["doc-26"] } } });
+      const [orders, documents, contacts] = [
+        webOrderDeleteMany.mock.invocationCallOrder[0],
+        documentDeleteMany.mock.invocationCallOrder[0],
+        userDeleteMany.mock.invocationCallOrder[0],
+      ];
+      expect(orders).toBeLessThan(documents);
+      expect(documents).toBeLessThan(contacts);
+      expect(deleteObject).toHaveBeenCalledWith("po/2026/09/doc-26.pdf");
+      expect(auditCreate.mock.calls[0][0].data.detail).toEqual({
+        name: "Kim's Mart",
+        contacts: 2,
+        declinedOrders: ["W-2609-00026", "W-2609-00027"],
+      });
+    });
+
+    it("refuses anyone who is not a super admin", async () => {
+      buyerFindUnique.mockResolvedValue(declined);
+      requireSuperAdmin.mockResolvedValue({ id: "member", role: "MEMBER" });
+      const result = await deleteBuyer("buyer-1", "Kim's Mart");
+      expect(result).toEqual({
+        success: false,
+        error: "Only a super admin can delete a buyer with declined shop orders.",
+      });
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it("still refuses when a purchase order references the buyer", async () => {
+      buyerFindUnique.mockResolvedValue({
+        ...declined,
+        _count: { purchaseOrders: 1, webOrders: 0, contacts: 2 },
+      });
+      const result = await deleteBuyer("buyer-1", "Kim's Mart");
+      expect((result as { error: string }).error).toContain("1 purchase order references");
+      expect(transaction).not.toHaveBeenCalled();
+    });
   });
 });

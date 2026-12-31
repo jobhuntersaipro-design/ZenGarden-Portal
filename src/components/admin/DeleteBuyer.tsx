@@ -27,12 +27,16 @@ export function DeleteBuyer({
   contacts,
   purchaseOrders,
   webOrders,
+  declinedOrders,
 }: {
   buyerId: string;
   name: string;
   contacts: number;
   purchaseOrders: number;
+  /** Shop orders other than carts and declined ones: these block. */
   webOrders: number;
+  /** Declined shop orders: deleted with the buyer. */
+  declinedOrders: number;
 }) {
   const { push } = useUrlNavigation();
   const [open, setOpen] = useState(false);
@@ -64,13 +68,7 @@ export function DeleteBuyer({
       </p>
       <div className="mt-xs flex flex-wrap items-center justify-between gap-md">
         <p className="min-w-0 flex-1 text-[length:var(--text-body-sm)] text-ink-secondary">
-          {blocked
-            ? blockedMessage(purchaseOrders, webOrders)
-            : `This removes ${name}${
-                contacts > 0
-                  ? ` and its ${contacts} shop contact${contacts === 1 ? "" : "s"}`
-                  : ""
-              }. There are no orders to lose.`}
+          {blocked ? blockedMessage(purchaseOrders, webOrders) : removesMessage(name, contacts, declinedOrders)}
         </p>
         <Button
           variant="secondary"
@@ -95,6 +93,8 @@ export function DeleteBuyer({
           <DialogHeader>
             <DialogTitle>Delete {name}?</DialogTitle>
             <DialogDescription>
+              {declinedOrders > 0 &&
+                `${declinedOrders} declined shop order${declinedOrders === 1 ? "" : "s"} will be deleted too. `}
               Type the buyer&apos;s name to confirm. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
@@ -139,4 +139,16 @@ export function DeleteBuyer({
       </Dialog>
     </section>
   );
+}
+
+function removesMessage(name: string, contacts: number, declinedOrders: number): string {
+  const parts = [name];
+  if (contacts > 0) parts.push(`its ${contacts} shop contact${contacts === 1 ? "" : "s"}`);
+  if (declinedOrders > 0) {
+    parts.push(`its ${declinedOrders} declined shop order${declinedOrders === 1 ? "" : "s"}`);
+  }
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : name;
+  return declinedOrders > 0
+    ? `This removes ${list}. Declined orders never became sales.`
+    : `This removes ${list}. There are no orders to lose.`;
 }

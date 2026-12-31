@@ -1,3 +1,41 @@
+# Super admin can delete a test buyer with declined shop orders
+
+## Status
+
+**Done 2026-12-31, merged to `main`.** Arif could not delete the test buyer
+"Test Shop Contact": 2 declined shop orders (W-2609-00026, W-2609-00027)
+blocked it. kim: "Its test, allow superadmin to delete".
+
+- `deleteBuyer` no longer counts DECLINED shop orders as a block. A declined
+  order never became a sale. A super admin's delete removes those orders,
+  their lines (cascade) and their generated PO file (Document row + R2
+  object), then the contacts and the buyer. A non-super-admin holding
+  `buyer.manage` is refused when declined orders exist.
+- Any purchase order, or any shop order that is SUBMITTED, RECEIVED or
+  CONFIRMED, still blocks, with the old sentence (declined ones not counted).
+- The audit entry lists the deleted order references (`declinedOrders`).
+- Danger zone: "This removes X, its N shop contact(s) and its N declined shop
+  orders. Declined orders never became sales." The dialog says they go too.
+- The admin buyers list's Orders column still counts declined orders (it is a
+  display count, not a delete rule).
+
+## Verified
+
+Local Postgres, Chromium at 1440 and 390, as super admin: before shot matches
+Arif's (disabled, "2 shop orders reference this buyer"). After: red Delete
+buyer, dialog, typed name, Delete → `/admin/buyers`; buyer, 2 orders, 2 lines,
+PO Document and contact all 0 rows; second buyer with 1 declined + 1 submitted
+still blocked with "1 shop order references". No overflow, Delete 44px.
+Vitest 2003 pass (2 suites fail on `main` too: xlsx blocked, env). `tsc` and
+build only fail on the missing `xlsx`. Lint's 4 errors are in `ShopHeader.tsx`,
+on `main` too. Screenshots `delete-test-buyer/*.png`.
+
+## Not verified
+
+The delete on production. Arif does it himself.
+
+---
+
 # Blank page bouncing between shop and portal
 
 ## Status

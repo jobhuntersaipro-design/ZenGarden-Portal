@@ -24,6 +24,9 @@ export type ActionResult<T = undefined> =
   | { success: true; data: T }
   | { success: false; error: string };
 
+/** Shop orders that never block a buyer's delete: a cart, and a declined order. */
+const NON_BLOCKING_WEB_ORDER_STATUSES = [WebOrderStatus.DRAFT, WebOrderStatus.DECLINED];
+
 /** Every id these actions take is a real row's cuid — never empty, never absent. */
 const idSchema = z.string().min(1);
 
@@ -161,6 +164,12 @@ export async function createBuyer(
  * first would throw a foreign-key error. `WebOrderLine.webOrder` cascades
  * (`onDelete: Cascade` in the schema), so deleting the draft order is enough
  * to take its lines with it.
+ *
+ * A DECLINED shop order never became a sale (no purchase order, no stock
+ * moved), so it does not block a super admin either: kim, 2026-12-31, for
+ * test buyers left holding declined orders. Those orders go with the buyer,
+ * with their generated PO files. Anything accepted, or any purchase order,
+ * still refuses.
  */
 export async function deleteBuyer(
   buyerId: string,
@@ -187,10 +196,14 @@ export async function deleteBuyer(
         // these are the only record of which R2 objects were theirs.
         logoKey: true,
         documents: { select: { r2Key: true } },
+        webOrders: {
+          where: { status: WebOrderStatus.DECLINED },
+          select: { reference: true, document: { select: { id: true, r2Key: true } } },
+        },
         _count: {
           select: {
             purchaseOrders: true,
-            webOrders: { where: { status: { not: WebOrderStatus.DRAFT } } },
+            webOrders: { where: { status: { notIn: NON_BLOCKING_WEB_ORDER_STATUSES } } },
             contacts: true,
           },
         },
@@ -209,6 +222,14 @@ export async function deleteBuyer(
     if (purchaseOrders > 0 || webOrders > 0) {
       return { success: false, error: blockedMessage(purchaseOrders, webOrders) };
     }
+    const declined = buyer.webOrders;
+    if (declined.length > 0 && admin.role !== Role.SUPER_ADMIN) {
+      return {
+        success: false,
+        error: "Only a super admin can delete a buyer with declined shop orders.",
+      };
+    }
+    const declinedDocuments = declined.flatMap((order) => (order.document ? [order.document] : []));
 
     await prisma.$transaction(async (tx) => {
       // First, and with `buyerId: null`: the foreign key is SET NULL, so an id
@@ -216,12 +237,26 @@ export async function deleteBuyer(
       await audit(tx, {
         action: "CUSTOMER_DELETED",
         actorId: admin.id,
-        detail: { name: buyer.name, contacts },
+        detail: {
+          name: buyer.name,
+          contacts,
+          ...(declined.length > 0
+            ? { declinedOrders: declined.map((order) => order.reference) }
+            : {}),
+        },
       });
-      // Before the contacts: a leftover draft order's placedById is one of them.
+      // Before the contacts: a leftover draft or declined order's placedById
+      // is one of them. Lines cascade.
       await tx.webOrder.deleteMany({
-        where: { buyerId: buyer.id, status: WebOrderStatus.DRAFT },
+        where: { buyerId: buyer.id, status: { in: NON_BLOCKING_WEB_ORDER_STATUSES } },
       });
+      // After the orders that point at them, before the contacts who may
+      // have uploaded them.
+      if (declinedDocuments.length > 0) {
+        await tx.document.deleteMany({
+          where: { id: { in: declinedDocuments.map((document) => document.id) } },
+        });
+      }
       // role: CLIENT, not buyerId alone: the CHECK constraint enforces
       // CLIENT ⇒ buyerId, not the converse, so nothing in the schema stops a
       // MEMBER row from carrying a buyerId. Nothing sets one today, but an
@@ -234,7 +269,11 @@ export async function deleteBuyer(
 
     // After the commit, and best-effort: a leftover object costs storage, a
     // failed delete reported as a failed buyer delete would be untrue.
-    const keys = [buyer.logoKey, ...buyer.documents.map((document) => document.r2Key)];
+    const keys = [
+      buyer.logoKey,
+      ...buyer.documents.map((document) => document.r2Key),
+      ...declinedDocuments.map((document) => document.r2Key),
+    ];
     await Promise.all(
       keys
         .filter((key): key is string => Boolean(key))
