@@ -170,6 +170,10 @@ export async function createBuyer(
  * test buyers left holding declined orders. Those orders go with the buyer,
  * with their generated PO files. Anything accepted, or any purchase order,
  * still refuses.
+ *
+ * A shipment that holds no orders goes with the buyer too (kim, 2026-12-31:
+ * a test buyer's empty land shipment was the hidden block). Its trucks,
+ * events, containers and documents cascade. A shipment holding orders refuses.
  */
 export async function deleteBuyer(
   buyerId: string,
@@ -200,6 +204,14 @@ export async function deleteBuyer(
           where: { status: WebOrderStatus.DECLINED },
           select: { reference: true, document: { select: { id: true, r2Key: true } } },
         },
+        shipments: {
+          select: {
+            id: true,
+            reference: true,
+            documents: { select: { r2Key: true } },
+            _count: { select: { orders: true } },
+          },
+        },
         _count: {
           select: {
             purchaseOrders: true,
@@ -222,6 +234,13 @@ export async function deleteBuyer(
     if (purchaseOrders > 0 || webOrders > 0) {
       return { success: false, error: blockedMessage(purchaseOrders, webOrders) };
     }
+    const withOrders = buyer.shipments.filter((shipment) => shipment._count.orders > 0);
+    if (withOrders.length > 0) {
+      return {
+        success: false,
+        error: `Shipment ${withOrders.map((shipment) => shipment.reference).join(", ")} holds orders, so this buyer can't be deleted.`,
+      };
+    }
     const declined = buyer.webOrders;
     if (declined.length > 0 && admin.role !== Role.SUPER_ADMIN) {
       return {
@@ -243,6 +262,9 @@ export async function deleteBuyer(
           ...(declined.length > 0
             ? { declinedOrders: declined.map((order) => order.reference) }
             : {}),
+          ...(buyer.shipments.length > 0
+            ? { shipments: buyer.shipments.map((shipment) => shipment.reference) }
+            : {}),
         },
       });
       // Before the contacts: a leftover draft or declined order's placedById
@@ -250,6 +272,12 @@ export async function deleteBuyer(
       await tx.webOrder.deleteMany({
         where: { buyerId: buyer.id, status: { in: NON_BLOCKING_WEB_ORDER_STATUSES } },
       });
+      // Shipment.buyerId restricts. Its children cascade.
+      if (buyer.shipments.length > 0) {
+        await tx.shipment.deleteMany({
+          where: { id: { in: buyer.shipments.map((shipment) => shipment.id) } },
+        });
+      }
       // After the orders that point at them, before the contacts who may
       // have uploaded them.
       if (declinedDocuments.length > 0) {
@@ -273,6 +301,8 @@ export async function deleteBuyer(
       buyer.logoKey,
       ...buyer.documents.map((document) => document.r2Key),
       ...declinedDocuments.map((document) => document.r2Key),
+      // ponytail: container photos stay in R2 (no key read here); add if a shipment with containers is ever deleted.
+      ...buyer.shipments.flatMap((shipment) => shipment.documents.map((document) => document.r2Key)),
     ];
     await Promise.all(
       keys

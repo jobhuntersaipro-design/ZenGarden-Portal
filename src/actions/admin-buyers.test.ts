@@ -10,6 +10,7 @@ const userFindMany = vi.fn();
 const userDeleteMany = vi.fn();
 const webOrderDeleteMany = vi.fn();
 const documentDeleteMany = vi.fn();
+const shipmentDeleteMany = vi.fn();
 const auditCreate = vi.fn();
 const labelFindFirst = vi.fn();
 const labelCreate = vi.fn();
@@ -90,6 +91,7 @@ beforeEach(() => {
       user: { create: userCreate, findMany: userFindMany, deleteMany: userDeleteMany },
       webOrder: { deleteMany: webOrderDeleteMany },
       document: { deleteMany: documentDeleteMany },
+      shipment: { deleteMany: shipmentDeleteMany },
       auditEvent: { create: auditCreate },
       catalogLabel: { findFirst: labelFindFirst, create: labelCreate },
     }),
@@ -340,6 +342,7 @@ describe("deleteBuyer", () => {
     logoKey: null,
     documents: [],
     webOrders: [],
+    shipments: [],
     _count: { purchaseOrders: 0, webOrders: 0, contacts: 2 },
   };
 
@@ -423,6 +426,14 @@ describe("deleteBuyer", () => {
         webOrders: {
           where: { status: WebOrderStatus.DECLINED },
           select: { reference: true, document: { select: { id: true, r2Key: true } } },
+        },
+        shipments: {
+          select: {
+            id: true,
+            reference: true,
+            documents: { select: { r2Key: true } },
+            _count: { select: { orders: true } },
+          },
         },
         _count: {
           select: {
@@ -548,6 +559,41 @@ describe("deleteBuyer", () => {
       });
       const result = await deleteBuyer("buyer-1", "Kim's Mart");
       expect((result as { error: string }).error).toContain("1 purchase order references");
+      expect(transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  // kim, 2026-12-31: the test buyer's empty land shipment was the hidden block.
+  describe("with shipments", () => {
+    const empty = {
+      id: "shp-1",
+      reference: "SHP-2611-0012",
+      documents: [{ r2Key: "shipments/shp-1/a.pdf" }],
+      _count: { orders: 0 },
+    };
+
+    it("deletes an empty shipment before the buyer, and its files after", async () => {
+      buyerFindUnique.mockResolvedValue({ ...clean, shipments: [empty] });
+      const result = await deleteBuyer("buyer-1", "Kim's Mart");
+      expect(result.success).toBe(true);
+      expect(shipmentDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["shp-1"] } } });
+      expect(shipmentDeleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+        buyerDelete.mock.invocationCallOrder[0],
+      );
+      expect(deleteObject).toHaveBeenCalledWith("shipments/shp-1/a.pdf");
+      expect(auditCreate.mock.calls[0][0].data.detail.shipments).toEqual(["SHP-2611-0012"]);
+    });
+
+    it("refuses when a shipment holds orders, naming it", async () => {
+      buyerFindUnique.mockResolvedValue({
+        ...clean,
+        shipments: [{ ...empty, _count: { orders: 3 } }],
+      });
+      const result = await deleteBuyer("buyer-1", "Kim's Mart");
+      expect(result).toEqual({
+        success: false,
+        error: "Shipment SHP-2611-0012 holds orders, so this buyer can't be deleted.",
+      });
       expect(transaction).not.toHaveBeenCalled();
     });
   });

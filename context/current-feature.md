@@ -30,9 +30,20 @@ Vitest 2003 pass (2 suites fail on `main` too: xlsx blocked, env). `tsc` and
 build only fail on the missing `xlsx`. Lint's 4 errors are in `ShopHeader.tsx`,
 on `main` too. Screenshots `delete-test-buyer/*.png`.
 
+### Follow-up the same day: the hidden block was a shipment
+
+On production the delete failed with "Something still references this
+buyer". `Shipment.buyerId` restricts, and the test buyer had an empty land
+shipment SHP-2611-0012 (no orders, 2 trucks, 6 events). Now a buyer's
+shipments that hold no orders are deleted with it (children cascade, shipment
+document files removed from R2; container photos are not). A shipment holding
+orders refuses and is named. Reproduced the exact toast locally on the old
+code, then deleted the same shape on the new code: buyer, shipment, trucks,
+orders, contact all 0 rows. Screenshots `delete-test-buyer/fix2-*.png`.
+
 ## Not verified
 
-The delete on production. Arif does it himself.
+The delete on production at the time of writing.
 
 ---
 

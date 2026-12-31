@@ -62,6 +62,8 @@ async function loadBuyer(id: string) {
       // Declined orders don't block a super admin's delete (`deleteBuyer`);
       // the danger zone subtracts them from the count above.
       webOrders: { where: { status: WebOrderStatus.DECLINED }, select: { id: true } },
+      // Empty shipments go with the buyer; one holding orders blocks.
+      shipments: { select: { _count: { select: { orders: true } } } },
       purchaseOrders: {
         orderBy: { poDate: "asc" },
         take: 1,
@@ -247,6 +249,8 @@ async function AdminBuyerPage({
           purchaseOrders={buyer._count.purchaseOrders}
           webOrders={buyer._count.webOrders - buyer.webOrders.length}
           declinedOrders={buyer.webOrders.length}
+          shipments={buyer.shipments.length}
+          shipmentsWithOrders={buyer.shipments.filter((s) => s._count.orders > 0).length}
         />
       </Rise>
     </>
