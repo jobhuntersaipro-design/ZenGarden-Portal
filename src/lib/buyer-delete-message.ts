@@ -1,26 +1,19 @@
 /**
- * The delete-blocked sentence, alone, with no `prisma` or `"use server"`
- * import.
- *
- * `deleteBuyer` (`src/actions/admin-buyers.ts`) computes this to decide whether
- * a delete is refused; `DeleteBuyer` (`src/components/admin/DeleteBuyer.tsx`)
- * needs the identical sentence to show *before* the button is pressed, so the
- * reader is never told something different from what the server would say
- * about the same buyer. `admin-buyers.ts` is `"use server"`, which can only
- * export async functions — this is exactly why the shared sentence lives
- * here instead, the same shape as `admin-buyer-labels.ts` and
- * `buyer-activity-entries.ts`. Both sides import this one function; there
- * is no second copy to drift.
+ * What deleting a buyer takes with it, as one sentence, with no `prisma` or
+ * `"use server"` import, so the danger zone and its dialog say the same thing.
  */
-export function blockedMessage(purchaseOrders: number, webOrders: number): string {
-  const parts: string[] = [];
-  if (purchaseOrders > 0) {
-    parts.push(`${purchaseOrders} purchase order${purchaseOrders === 1 ? "" : "s"}`);
-  }
-  if (webOrders > 0) {
-    parts.push(`${webOrders} shop order${webOrders === 1 ? "" : "s"}`);
-  }
-  const subject = parts.join(" and ");
-  const verb = purchaseOrders + webOrders === 1 ? "references" : "reference";
-  return `${subject} ${verb} this buyer, so it can't be deleted. Disable their shop contacts instead.`;
+export function deleteSummary(
+  name: string,
+  counts: { contacts: number; purchaseOrders: number; shopOrders: number; shipments: number },
+): string {
+  const n = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+  const parts = [
+    counts.contacts > 0 && n(counts.contacts, "shop contact"),
+    counts.purchaseOrders > 0 && n(counts.purchaseOrders, "purchase order"),
+    counts.shopOrders > 0 && n(counts.shopOrders, "shop order"),
+    counts.shipments > 0 && n(counts.shipments, "shipment"),
+  ].filter((part): part is string => Boolean(part));
+  if (parts.length === 0) return `This removes ${name}. There are no orders to lose.`;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  return `This removes ${name} and its ${list}.`;
 }

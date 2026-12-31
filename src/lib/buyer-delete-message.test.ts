@@ -1,28 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { blockedMessage } from "@/lib/buyer-delete-message";
+import { deleteSummary } from "@/lib/buyer-delete-message";
 
-describe("blockedMessage", () => {
-  it("agrees the verb with exactly one purchase order", () => {
-    expect(blockedMessage(1, 0)).toBe(
-      "1 purchase order references this buyer, so it can't be deleted. Disable their shop contacts instead.",
+const none = { contacts: 0, purchaseOrders: 0, shopOrders: 0, shipments: 0 };
+
+describe("deleteSummary", () => {
+  it("says there is nothing to lose for a bare buyer", () => {
+    expect(deleteSummary("Acme", none)).toBe("This removes Acme. There are no orders to lose.");
+  });
+
+  it("names one thing without a list", () => {
+    expect(deleteSummary("Acme", { ...none, contacts: 1 })).toBe(
+      "This removes Acme and its 1 shop contact.",
     );
   });
 
-  it("agrees the verb with exactly one shop order", () => {
-    expect(blockedMessage(0, 1)).toBe(
-      "1 shop order references this buyer, so it can't be deleted. Disable their shop contacts instead.",
-    );
-  });
-
-  it("uses the plural verb for one of each (two references)", () => {
-    expect(blockedMessage(1, 1)).toBe(
-      "1 purchase order and 1 shop order reference this buyer, so it can't be deleted. Disable their shop contacts instead.",
-    );
-  });
-
-  it("uses the plural verb and plural nouns for several", () => {
-    expect(blockedMessage(3, 2)).toBe(
-      "3 purchase orders and 2 shop orders reference this buyer, so it can't be deleted. Disable their shop contacts instead.",
-    );
+  it("lists everything it takes, plural where it is", () => {
+    expect(
+      deleteSummary("Acme", { contacts: 2, purchaseOrders: 14, shopOrders: 1, shipments: 3 }),
+    ).toBe("This removes Acme and its 2 shop contacts, 14 purchase orders, 1 shop order and 3 shipments.");
   });
 });

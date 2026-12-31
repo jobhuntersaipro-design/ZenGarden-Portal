@@ -11,6 +11,7 @@ const userDeleteMany = vi.fn();
 const webOrderDeleteMany = vi.fn();
 const documentDeleteMany = vi.fn();
 const shipmentDeleteMany = vi.fn();
+const purchaseOrderDeleteMany = vi.fn();
 const auditCreate = vi.fn();
 const labelFindFirst = vi.fn();
 const labelCreate = vi.fn();
@@ -92,6 +93,7 @@ beforeEach(() => {
       webOrder: { deleteMany: webOrderDeleteMany },
       document: { deleteMany: documentDeleteMany },
       shipment: { deleteMany: shipmentDeleteMany },
+      purchaseOrder: { deleteMany: purchaseOrderDeleteMany },
       auditEvent: { create: auditCreate },
       catalogLabel: { findFirst: labelFindFirst, create: labelCreate },
     }),
@@ -341,9 +343,27 @@ describe("deleteBuyer", () => {
     name: "Kim's Mart",
     logoKey: null,
     documents: [],
+    purchaseOrders: [],
     webOrders: [],
     shipments: [],
-    _count: { purchaseOrders: 0, webOrders: 0, contacts: 2 },
+    _count: { contacts: 2 },
+  };
+  // kim, 2026-12-31: "no need to safe guard it. just delete it".
+  const loaded = {
+    ...clean,
+    purchaseOrders: [
+      {
+        id: "po-1",
+        poNumber: "PO-881",
+        document: { id: "doc-po", r2Key: "po/2026/09/doc-po.pdf" },
+        orderDocuments: [{ r2Key: "orders/po-1/documents/x.pdf" }],
+      },
+    ],
+    webOrders: [
+      { reference: "W-2609-00026", status: WebOrderStatus.DECLINED, document: { id: "doc-w", r2Key: "po/2026/09/doc-w.pdf" } },
+      { reference: "W-2609-00030", status: WebOrderStatus.DRAFT, document: null },
+    ],
+    shipments: [{ id: "shp-1", reference: "SHP-2611-0012", documents: [{ r2Key: "shipments/shp-1/a.pdf" }] }],
   };
 
   beforeEach(() => {
@@ -367,234 +387,80 @@ describe("deleteBuyer", () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it("deletes the buyer's logo and documents from storage after the rows", async () => {
-    buyerFindUnique.mockResolvedValue({
-      ...clean,
-      logoKey: "buyers/buyer-1/logo-abc.png",
-      documents: [{ r2Key: "buyers/buyer-1/documents/a.pdf" }],
-    });
-    deleteObject.mockClear();
-    const result = await deleteBuyer("buyer-1", "Kim's Mart");
-    expect(result.success).toBe(true);
-    expect(deleteObject.mock.calls.map((call) => call[0]).sort()).toEqual([
-      "buyers/buyer-1/documents/a.pdf",
-      "buyers/buyer-1/logo-abc.png",
-    ]);
-  });
-
   it("accepts the name with different case and stray spaces", async () => {
     const result = await deleteBuyer("buyer-1", "  kim's mart ");
     expect(result.success).toBe(true);
   });
 
-  it("refuses a buyer with purchase orders, naming both counts", async () => {
-    buyerFindUnique.mockResolvedValue({
-      ...clean,
-      _count: { purchaseOrders: 14, webOrders: 2, contacts: 2 },
-    });
+  it("refuses an empty or non-string buyerId before touching the database", async () => {
+    expect((await deleteBuyer("", "Kim's Mart")).success).toBe(false);
+    expect((await deleteBuyer(42 as unknown as string, "Kim's Mart")).success).toBe(false);
+    expect(buyerFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("deletes a buyer with no orders, contacts and logo included", async () => {
+    buyerFindUnique.mockResolvedValue({ ...clean, logoKey: "buyers/buyer-1/logo.png", documents: [{ r2Key: "buyers/buyer-1/documents/a.pdf" }] });
+    deleteObject.mockClear();
     const result = await deleteBuyer("buyer-1", "Kim's Mart");
-    expect(result).toEqual({
-      success: false,
-      error:
-        "14 purchase orders and 2 shop orders reference this buyer, so it can't be deleted. Disable their shop contacts instead.",
+    expect(result).toEqual({ success: true, data: undefined });
+    expect(userDeleteMany).toHaveBeenCalledWith({ where: { buyerId: "buyer-1", role: Role.CLIENT } });
+    expect(buyerDelete).toHaveBeenCalledWith({ where: { id: "buyer-1" } });
+    expect(purchaseOrderDeleteMany).not.toHaveBeenCalled();
+    expect(deleteObject.mock.calls.map((call) => call[0]).sort()).toEqual([
+      "buyers/buyer-1/documents/a.pdf",
+      "buyers/buyer-1/logo.png",
+    ]);
+    expect(auditCreate.mock.calls[0][0].data.detail).toEqual({ name: "Kim's Mart", contacts: 2 });
+    expect(auditCreate.mock.calls[0][0].data.buyerId).toBeNull();
+  });
+
+  it("deletes every order, shipment and scan with the buyer, in foreign-key order", async () => {
+    buyerFindUnique.mockResolvedValue(loaded);
+    deleteObject.mockClear();
+    const result = await deleteBuyer("buyer-1", "Kim's Mart");
+    expect(result).toEqual({ success: true, data: undefined });
+    expect(webOrderDeleteMany).toHaveBeenCalledWith({ where: { buyerId: "buyer-1" } });
+    expect(shipmentDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["shp-1"] } } });
+    expect(purchaseOrderDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["po-1"] } } });
+    expect(documentDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["doc-po", "doc-w"] } } });
+    const order = (spy: { mock: { invocationCallOrder: number[] } }) => spy.mock.invocationCallOrder[0];
+    // PurchaseOrder.documentId restricts: orders before their scans.
+    expect(order(purchaseOrderDeleteMany)).toBeLessThan(order(documentDeleteMany));
+    // placedById and uploadedById restrict: orders and scans before contacts.
+    expect(order(webOrderDeleteMany)).toBeLessThan(order(userDeleteMany));
+    expect(order(documentDeleteMany)).toBeLessThan(order(userDeleteMany));
+    expect(order(shipmentDeleteMany)).toBeLessThan(order(buyerDelete));
+    expect(deleteObject.mock.calls.map((call) => call[0]).sort()).toEqual([
+      "orders/po-1/documents/x.pdf",
+      "po/2026/09/doc-po.pdf",
+      "po/2026/09/doc-w.pdf",
+      "shipments/shp-1/a.pdf",
+    ]);
+    expect(auditCreate.mock.calls[0][0].data.detail).toEqual({
+      name: "Kim's Mart",
+      contacts: 2,
+      purchaseOrders: ["PO-881"],
+      shopOrders: ["W-2609-00026"],
+      shipments: ["SHP-2611-0012"],
     });
+  });
+
+  it("refuses anyone but a super admin when there are orders", async () => {
+    buyerFindUnique.mockResolvedValue(loaded);
+    requireSuperAdmin.mockResolvedValue({ id: "member", role: "MEMBER" });
+    const result = await deleteBuyer("buyer-1", "Kim's Mart");
+    expect(result).toEqual({ success: false, error: "Only a super admin can delete a buyer with orders." });
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it("refuses on shop orders alone", async () => {
-    buyerFindUnique.mockResolvedValue({
-      ...clean,
-      _count: { purchaseOrders: 0, webOrders: 1, contacts: 1 },
-    });
+  it("turns a leftover foreign key into a sentence instead of throwing", async () => {
+    transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("fk", { code: "P2003", clientVersion: "7" }),
+    );
     const result = await deleteBuyer("buyer-1", "Kim's Mart");
-    expect((result as { error: string }).error).toContain("1 shop order references");
-  });
-
-  // The count must exclude DRAFT: `openCart` creates one at that status the
-  // moment a signed-in client adds their first item, so an unfiltered count
-  // would make a buyer who only ever abandoned a cart undeletable — the
-  // same bug already found and fixed in `removeBuyerContact` (Task 3).
-  it("does not count an abandoned cart as a reason to refuse", async () => {
-    await deleteBuyer("buyer-1", "Kim's Mart");
-    expect(buyerFindUnique).toHaveBeenCalledWith({
-      where: { id: "buyer-1" },
-      select: {
-        id: true,
-        name: true,
-        logoKey: true,
-        documents: { select: { r2Key: true } },
-        webOrders: {
-          where: { status: WebOrderStatus.DECLINED },
-          select: { reference: true, document: { select: { id: true, r2Key: true } } },
-        },
-        shipments: {
-          select: {
-            id: true,
-            reference: true,
-            documents: { select: { r2Key: true } },
-            _count: { select: { orders: true } },
-          },
-        },
-        _count: {
-          select: {
-            purchaseOrders: true,
-            webOrders: {
-              where: { status: { notIn: [WebOrderStatus.DRAFT, WebOrderStatus.DECLINED] } },
-            },
-            contacts: true,
-          },
-        },
-      },
-    });
-  });
-
-  // A DRAFT web order can still exist on a clean buyer (it was excluded from
-  // the blocking count above), and its `placedById` points at one of this
-  // buyer's own contacts. `WebOrder` has no `onDelete` on that relation, so
-  // deleting the contact first would throw a foreign-key error — the draft
-  // order has to go first. `WebOrderLine.webOrder` cascades in the schema, so
-  // deleting the order is enough to take its lines with it.
-  it("deletes the buyer's draft web orders before the contacts, so a placedById foreign key never trips", async () => {
-    const result = await deleteBuyer("buyer-1", "Kim's Mart");
-    expect(result.success).toBe(true);
-    expect(webOrderDeleteMany).toHaveBeenCalledWith({
-      where: {
-        buyerId: "buyer-1",
-        status: { in: [WebOrderStatus.DRAFT, WebOrderStatus.DECLINED] },
-      },
-    });
-    expect(documentDeleteMany).not.toHaveBeenCalled();
-    const draftOrderCall = webOrderDeleteMany.mock.invocationCallOrder[0];
-    const contactDeleteCall = userDeleteMany.mock.invocationCallOrder[0];
-    expect(draftOrderCall).toBeLessThan(contactDeleteCall);
-  });
-
-  it("deletes the contacts and the buyer in one transaction", async () => {
-    const result = await deleteBuyer("buyer-1", "Kim's Mart");
-    expect(result).toEqual({ success: true, data: undefined });
-    expect(userDeleteMany).toHaveBeenCalledWith({
-      where: { buyerId: "buyer-1", role: Role.CLIENT },
-    });
-    expect(buyerDelete).toHaveBeenCalledWith({ where: { id: "buyer-1" } });
-  });
-
-  // The CHECK constraint enforces CLIENT ⇒ buyerId, not the converse, so
-  // nothing in the schema stops a MEMBER row from carrying a buyerId. An
-  // unfiltered deleteMany would hard-delete an ops account from the
-  // buyers screen if one ever did — the one thing this phase's
-  // authorization rule says must never happen.
-  it("only ever deletes CLIENT rows, never an ops account that happened to carry this buyerId", async () => {
-    await deleteBuyer("buyer-1", "Kim's Mart");
-    const where = userDeleteMany.mock.calls[0][0].where;
-    expect(where.role).toBe(Role.CLIENT);
-  });
-
-  it("refuses a non-string buyerId before touching the database", async () => {
-    const result = await deleteBuyer(42 as unknown as string, "Kim's Mart");
-    expect(result.success).toBe(false);
-    expect(buyerFindUnique).not.toHaveBeenCalled();
-  });
-
-  it("refuses an empty buyerId before touching the database", async () => {
-    const result = await deleteBuyer("", "Kim's Mart");
-    expect(result.success).toBe(false);
-    expect(buyerFindUnique).not.toHaveBeenCalled();
-  });
-
-  it("records the deletion with the name, detached from the row it is about", async () => {
-    await deleteBuyer("buyer-1", "Kim's Mart");
-    const data = auditCreate.mock.calls[0][0].data;
-    expect(data.action).toBe("CUSTOMER_DELETED");
-    // buyerId must be null: the FK is SET NULL, so writing the id here would
-    // simply be blanked, and the name is what makes the entry readable.
-    expect(data.buyerId).toBeNull();
-    expect(data.detail).toEqual({ name: "Kim's Mart", contacts: 2 });
-  });
-
-  // kim, 2026-12-31: a test buyer holding only declined shop orders.
-  describe("with declined shop orders", () => {
-    const declined = {
-      ...clean,
-      webOrders: [
-        { reference: "W-2609-00026", document: { id: "doc-26", r2Key: "po/2026/09/doc-26.pdf" } },
-        { reference: "W-2609-00027", document: null },
-      ],
-    };
-
-    it("deletes them, their generated PO file and the buyer, for a super admin", async () => {
-      buyerFindUnique.mockResolvedValue(declined);
-      const result = await deleteBuyer("buyer-1", "Kim's Mart");
-      expect(result).toEqual({ success: true, data: undefined });
-      expect(documentDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["doc-26"] } } });
-      const [orders, documents, contacts] = [
-        webOrderDeleteMany.mock.invocationCallOrder[0],
-        documentDeleteMany.mock.invocationCallOrder[0],
-        userDeleteMany.mock.invocationCallOrder[0],
-      ];
-      expect(orders).toBeLessThan(documents);
-      expect(documents).toBeLessThan(contacts);
-      expect(deleteObject).toHaveBeenCalledWith("po/2026/09/doc-26.pdf");
-      expect(auditCreate.mock.calls[0][0].data.detail).toEqual({
-        name: "Kim's Mart",
-        contacts: 2,
-        declinedOrders: ["W-2609-00026", "W-2609-00027"],
-      });
-    });
-
-    it("refuses anyone who is not a super admin", async () => {
-      buyerFindUnique.mockResolvedValue(declined);
-      requireSuperAdmin.mockResolvedValue({ id: "member", role: "MEMBER" });
-      const result = await deleteBuyer("buyer-1", "Kim's Mart");
-      expect(result).toEqual({
-        success: false,
-        error: "Only a super admin can delete a buyer with declined shop orders.",
-      });
-      expect(transaction).not.toHaveBeenCalled();
-    });
-
-    it("still refuses when a purchase order references the buyer", async () => {
-      buyerFindUnique.mockResolvedValue({
-        ...declined,
-        _count: { purchaseOrders: 1, webOrders: 0, contacts: 2 },
-      });
-      const result = await deleteBuyer("buyer-1", "Kim's Mart");
-      expect((result as { error: string }).error).toContain("1 purchase order references");
-      expect(transaction).not.toHaveBeenCalled();
-    });
-  });
-
-  // kim, 2026-12-31: the test buyer's empty land shipment was the hidden block.
-  describe("with shipments", () => {
-    const empty = {
-      id: "shp-1",
-      reference: "SHP-2611-0012",
-      documents: [{ r2Key: "shipments/shp-1/a.pdf" }],
-      _count: { orders: 0 },
-    };
-
-    it("deletes an empty shipment before the buyer, and its files after", async () => {
-      buyerFindUnique.mockResolvedValue({ ...clean, shipments: [empty] });
-      const result = await deleteBuyer("buyer-1", "Kim's Mart");
-      expect(result.success).toBe(true);
-      expect(shipmentDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["shp-1"] } } });
-      expect(shipmentDeleteMany.mock.invocationCallOrder[0]).toBeLessThan(
-        buyerDelete.mock.invocationCallOrder[0],
-      );
-      expect(deleteObject).toHaveBeenCalledWith("shipments/shp-1/a.pdf");
-      expect(auditCreate.mock.calls[0][0].data.detail.shipments).toEqual(["SHP-2611-0012"]);
-    });
-
-    it("refuses when a shipment holds orders, naming it", async () => {
-      buyerFindUnique.mockResolvedValue({
-        ...clean,
-        shipments: [{ ...empty, _count: { orders: 3 } }],
-      });
-      const result = await deleteBuyer("buyer-1", "Kim's Mart");
-      expect(result).toEqual({
-        success: false,
-        error: "Shipment SHP-2611-0012 holds orders, so this buyer can't be deleted.",
-      });
-      expect(transaction).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: false,
+      error: "Something still references this buyer, so it can't be deleted.",
     });
   });
 });

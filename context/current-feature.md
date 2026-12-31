@@ -41,9 +41,28 @@ orders refuses and is named. Reproduced the exact toast locally on the old
 code, then deleted the same shape on the new code: buyer, shipment, trucks,
 orders, contact all 0 rows. Screenshots `delete-test-buyer/fix2-*.png`.
 
+### Then: no safeguard at all (kim, 2026-12-31, "yes, just delete it")
+
+A super admin's Delete buyer now removes the buyer and everything under it:
+every purchase order (lines, stage events, PO documents cascade; its scan
+Document and extraction deleted), every shop order (any status, lines
+cascade), every shipment (trucks, events, containers, documents cascade), and
+the contacts. Files go from R2 after the commit (container photos excepted).
+Order is forced by restricting keys: web orders, shipments, purchase orders,
+scans, contacts, buyer. A shipment of this buyer that lists another buyer's
+PO only loses the link. A non-super-admin is refused when orders exist.
+`blockedMessage` is gone; `deleteSummary` names what goes, in the danger zone
+and the dialog. The audit entry lists PO numbers, shop orders and shipments.
+
+Verified locally: "Hexa Components" (23 POs, 92 lines, 1 confirmed + 1 draft
+shop order, 1 shipment also holding a Bluewave PO) deleted; all its rows 0,
+no orphan line items, Bluewave's 41 POs and the shared PO intact. Locally the
+R2 deletes run against fake credentials and retry, so the dialog spins for a
+few seconds after the rows are gone. Screenshots `delete-test-buyer/full*-*.png`.
+
 ## Not verified
 
-The delete on production at the time of writing.
+A production delete of a buyer with real orders: none was made, none asked.
 
 ---
 

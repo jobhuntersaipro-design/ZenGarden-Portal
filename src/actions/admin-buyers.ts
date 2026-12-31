@@ -13,7 +13,6 @@ import {
   temporaryPassword,
   uniqueMessage,
 } from "@/lib/client-invites";
-import { blockedMessage } from "@/lib/buyer-delete-message";
 import { registerLabels } from "@/lib/catalog-label-registry";
 import { prisma } from "@/lib/prisma";
 import { deleteObject } from "@/lib/r2";
@@ -23,9 +22,6 @@ import { createBuyerSchema, type CreateBuyerInput } from "@/lib/validation/clien
 export type ActionResult<T = undefined> =
   | { success: true; data: T }
   | { success: false; error: string };
-
-/** Shop orders that never block a buyer's delete: a cart, and a declined order. */
-const NON_BLOCKING_WEB_ORDER_STATUSES = [WebOrderStatus.DRAFT, WebOrderStatus.DECLINED];
 
 /** Every id these actions take is a real row's cuid — never empty, never absent. */
 const idSchema = z.string().min(1);
@@ -147,33 +143,21 @@ export async function createBuyer(
 }
 
 /**
- * A real delete, refused wherever an order points at the row.
+ * A real delete of the buyer and everything that hangs off it (kim,
+ * 2026-12-31: "no need to safe guard it. just delete it"): its purchase
+ * orders, shop orders (carts included), shipments and contacts, and the files
+ * those held. Super admin only.
  *
- * Postgres would refuse it anyway — `PurchaseOrder.buyerId` and
- * `WebOrder.buyerId` are required with no `onDelete`, so the database
- * restricts. The counts exist to turn that into a sentence naming what is in
- * the way, and to make the button honest before it is pressed.
- *
- * A cart is a `WebOrder` too — `openCart` creates one at DRAFT the moment a
- * signed-in client adds their first item, and Phase 17's guest-cart merge
- * does the same on sign-in — so the web-order count below excludes DRAFT,
- * the same filter `removeBuyerContact` applies for the identical reason.
- * Any draft that survives that filter is deleted here anyway, before the
- * contacts: its `placedById` points at one of this buyer's own contacts,
- * `WebOrder` has no `onDelete` on that relation, and deleting the contact
- * first would throw a foreign-key error. `WebOrderLine.webOrder` cascades
- * (`onDelete: Cascade` in the schema), so deleting the draft order is enough
- * to take its lines with it.
- *
- * A DECLINED shop order never became a sale (no purchase order, no stock
- * moved), so it does not block a super admin either: kim, 2026-12-31, for
- * test buyers left holding declined orders. Those orders go with the buyer,
- * with their generated PO files. Anything accepted, or any purchase order,
- * still refuses.
- *
- * A shipment that holds no orders goes with the buyer too (kim, 2026-12-31:
- * a test buyer's empty land shipment was the hidden block). Its trucks,
- * events, containers and documents cascade. A shipment holding orders refuses.
+ * Order matters, because these foreign keys restrict:
+ * - `WebOrder.buyerId` / `placedById`, `Shipment.buyerId`,
+ *   `PurchaseOrder.buyerId`: so orders and shipments go before the buyer and
+ *   its contacts.
+ * - `PurchaseOrder.documentId`: so purchase orders go before their scans.
+ * Everything else under them cascades (lines, stage events, PO documents,
+ * shipment trucks, events, containers, shipment links) or sets null (a
+ * revision's `revisionOfId`, `StockCount.purchaseOrderId`, a booking's
+ * shipment). A shipment of this buyer that lists another buyer's order only
+ * loses the link; that order stays.
  */
 export async function deleteBuyer(
   buyerId: string,
@@ -196,29 +180,25 @@ export async function deleteBuyer(
       select: {
         id: true,
         name: true,
-        // Read before the delete: the rows cascade away with the buyer, and
-        // these are the only record of which R2 objects were theirs.
+        // Read before the delete: the rows go with the buyer, and these are
+        // the only record of which R2 objects were theirs.
         logoKey: true,
         documents: { select: { r2Key: true } },
-        webOrders: {
-          where: { status: WebOrderStatus.DECLINED },
-          select: { reference: true, document: { select: { id: true, r2Key: true } } },
-        },
-        shipments: {
+        purchaseOrders: {
           select: {
             id: true,
-            reference: true,
-            documents: { select: { r2Key: true } },
-            _count: { select: { orders: true } },
+            poNumber: true,
+            document: { select: { id: true, r2Key: true } },
+            orderDocuments: { select: { r2Key: true } },
           },
         },
-        _count: {
-          select: {
-            purchaseOrders: true,
-            webOrders: { where: { status: { notIn: NON_BLOCKING_WEB_ORDER_STATUSES } } },
-            contacts: true,
-          },
+        webOrders: {
+          select: { reference: true, status: true, document: { select: { id: true, r2Key: true } } },
         },
+        shipments: {
+          select: { id: true, reference: true, documents: { select: { r2Key: true } } },
+        },
+        _count: { select: { contacts: true } },
       },
     });
     if (!buyer) return { success: false, error: "That buyer is gone." };
@@ -230,25 +210,17 @@ export async function deleteBuyer(
       };
     }
 
-    const { purchaseOrders, webOrders, contacts } = buyer._count;
-    if (purchaseOrders > 0 || webOrders > 0) {
-      return { success: false, error: blockedMessage(purchaseOrders, webOrders) };
+    const { purchaseOrders, shipments } = buyer;
+    const placed = buyer.webOrders.filter((order) => order.status !== WebOrderStatus.DRAFT);
+    const hasOrders = purchaseOrders.length + placed.length + shipments.length > 0;
+    if (hasOrders && admin.role !== Role.SUPER_ADMIN) {
+      return { success: false, error: "Only a super admin can delete a buyer with orders." };
     }
-    const withOrders = buyer.shipments.filter((shipment) => shipment._count.orders > 0);
-    if (withOrders.length > 0) {
-      return {
-        success: false,
-        error: `Shipment ${withOrders.map((shipment) => shipment.reference).join(", ")} holds orders, so this buyer can't be deleted.`,
-      };
-    }
-    const declined = buyer.webOrders;
-    if (declined.length > 0 && admin.role !== Role.SUPER_ADMIN) {
-      return {
-        success: false,
-        error: "Only a super admin can delete a buyer with declined shop orders.",
-      };
-    }
-    const declinedDocuments = declined.flatMap((order) => (order.document ? [order.document] : []));
+    const scans = [
+      ...purchaseOrders.flatMap((order) => (order.document ? [order.document] : [])),
+      ...buyer.webOrders.flatMap((order) => (order.document ? [order.document] : [])),
+    ];
+    const ids = <T extends { id: string }>(rows: T[]) => rows.map((row) => row.id);
 
     await prisma.$transaction(async (tx) => {
       // First, and with `buyerId: null`: the foreign key is SET NULL, so an id
@@ -258,51 +230,43 @@ export async function deleteBuyer(
         actorId: admin.id,
         detail: {
           name: buyer.name,
-          contacts,
-          ...(declined.length > 0
-            ? { declinedOrders: declined.map((order) => order.reference) }
-            : {}),
-          ...(buyer.shipments.length > 0
-            ? { shipments: buyer.shipments.map((shipment) => shipment.reference) }
+          contacts: buyer._count.contacts,
+          ...(hasOrders
+            ? {
+                purchaseOrders: purchaseOrders.map((order) => order.poNumber ?? order.id),
+                shopOrders: placed.map((order) => order.reference),
+                shipments: shipments.map((shipment) => shipment.reference),
+              }
             : {}),
         },
       });
-      // Before the contacts: a leftover draft or declined order's placedById
-      // is one of them. Lines cascade.
-      await tx.webOrder.deleteMany({
-        where: { buyerId: buyer.id, status: { in: NON_BLOCKING_WEB_ORDER_STATUSES } },
-      });
-      // Shipment.buyerId restricts. Its children cascade.
-      if (buyer.shipments.length > 0) {
-        await tx.shipment.deleteMany({
-          where: { id: { in: buyer.shipments.map((shipment) => shipment.id) } },
-        });
+      await tx.webOrder.deleteMany({ where: { buyerId: buyer.id } });
+      if (shipments.length > 0) {
+        await tx.shipment.deleteMany({ where: { id: { in: ids(shipments) } } });
       }
-      // After the orders that point at them, before the contacts who may
-      // have uploaded them.
-      if (declinedDocuments.length > 0) {
-        await tx.document.deleteMany({
-          where: { id: { in: declinedDocuments.map((document) => document.id) } },
-        });
+      if (purchaseOrders.length > 0) {
+        await tx.purchaseOrder.deleteMany({ where: { id: { in: ids(purchaseOrders) } } });
+      }
+      if (scans.length > 0) {
+        await tx.document.deleteMany({ where: { id: { in: ids(scans) } } });
       }
       // role: CLIENT, not buyerId alone: the CHECK constraint enforces
       // CLIENT ⇒ buyerId, not the converse, so nothing in the schema stops a
-      // MEMBER row from carrying a buyerId. Nothing sets one today, but an
-      // unfiltered deleteMany would hard-delete an ops account from the
-      // buyers screen if one ever did — the one thing this room's
-      // authorization rule says must never happen.
+      // MEMBER row from carrying a buyerId. An unfiltered deleteMany would
+      // hard-delete an ops account from the buyers screen if one ever did.
       await tx.user.deleteMany({ where: { buyerId: buyer.id, role: Role.CLIENT } });
       await tx.buyer.delete({ where: { id: buyer.id } });
     });
 
     // After the commit, and best-effort: a leftover object costs storage, a
     // failed delete reported as a failed buyer delete would be untrue.
+    // ponytail: container photos stay in R2 (no key read here).
     const keys = [
       buyer.logoKey,
       ...buyer.documents.map((document) => document.r2Key),
-      ...declinedDocuments.map((document) => document.r2Key),
-      // ponytail: container photos stay in R2 (no key read here); add if a shipment with containers is ever deleted.
-      ...buyer.shipments.flatMap((shipment) => shipment.documents.map((document) => document.r2Key)),
+      ...scans.map((document) => document.r2Key),
+      ...purchaseOrders.flatMap((order) => order.orderDocuments.map((document) => document.r2Key)),
+      ...shipments.flatMap((shipment) => shipment.documents.map((document) => document.r2Key)),
     ];
     await Promise.all(
       keys
@@ -316,9 +280,11 @@ export async function deleteBuyer(
 
     revalidatePath("/buyers");
     revalidatePath("/admin/buyers");
+    revalidatePath("/purchase-orders");
     return { success: true, data: undefined };
   } catch (cause) {
     if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2003") {
+      console.error("[admin-buyers] deleteBuyer foreign key", cause.meta);
       return {
         success: false,
         error: "Something still references this buyer, so it can't be deleted.",
